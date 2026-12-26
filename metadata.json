@@ -1,0 +1,6 @@
+{
+  "name": "NOVATV",
+  "description": "Worldwide free-to-watch TV channel directory with Media3 ExoPlayer HLS playback, Arabic (RTL), French, and English. Developed by HICHAM KM.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
