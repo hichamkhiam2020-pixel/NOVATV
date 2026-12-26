@@ -1,5 +1,6 @@
 package com.example
 
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -14,15 +15,9 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.LiveTv
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.LiveTv
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -34,11 +29,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -49,56 +42,54 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.example.data.model.ChannelCategory
-import com.example.ui.components.NovaTopBar
-import com.example.ui.i18n.LocalNovaStrings
-import com.example.ui.i18n.novaStringsFor
-import com.example.ui.screens.AboutScreen
-import com.example.ui.screens.ArabicTvScreen
-import com.example.ui.screens.BeinSportsScreen
-import com.example.ui.screens.ChannelCatalogScreen
-import com.example.ui.screens.CountriesScreen
-import com.example.ui.screens.FavoritesScreen
+import androidx.navigation.navArgument
+import androidx.paging.compose.collectAsLazyPagingItems
+import com.example.data.model.AppLanguage
+import com.example.data.model.StreamType
+import com.example.ui.components.HiTvIcons
+import com.example.ui.i18n.LocalHiTvStrings
+import com.example.ui.i18n.hiTvStringsFor
+import com.example.ui.screens.AdminConfigScreen
+import com.example.ui.screens.ChannelListScreen
+import com.example.ui.screens.ChannelManagerScreen
 import com.example.ui.screens.HomeScreen
-import com.example.ui.screens.MoroccoTvScreen
+import com.example.ui.screens.MoviesScreen
 import com.example.ui.screens.PlayerScreen
-import com.example.ui.screens.SearchScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SplashScreen
-import com.example.ui.screens.SportsCenterScreen
-import com.example.ui.theme.NovaBackground
-import com.example.ui.theme.NovaDarkBlue
-import com.example.ui.theme.NovaLightBlue
-import com.example.ui.theme.NovaSurface
-import com.example.ui.theme.NovaTextMuted
-import com.example.ui.theme.NovaTvTheme
-import com.example.ui.viewmodel.NovaTvViewModel
+import com.example.ui.screens.SportsScreen
+import com.example.ui.theme.HiBlack
+import com.example.ui.theme.HiRed
+import com.example.ui.theme.HiRedMuted
+import com.example.ui.theme.HiSurface
+import com.example.ui.theme.HiTextMuted
+import com.example.ui.theme.HiTvTheme
+import com.example.ui.theme.HiWhite
+import com.example.ui.viewmodel.HiTvViewModel
 
-object NovaRoutes {
-    const val ROUTE_SPLASH = "splash"
-    const val ROUTE_HOME = "home"
-    const val ROUTE_MOROCCO = "morocco"
-    const val ROUTE_ARABIC = "arabic"
-    const val ROUTE_BEIN = "bein"
-    const val ROUTE_ALL = "all"
-    const val ROUTE_SPORTS = "sports"
-    const val ROUTE_NEWS = "news"
-    const val ROUTE_MOVIES_ENT = "movies_ent"
-    const val ROUTE_KIDS = "kids"
-    const val ROUTE_COUNTRIES = "countries"
-    const val ROUTE_COUNTRY_CHANNELS = "country_channels"
-    const val ROUTE_FAVORITES = "favorites"
-    const val ROUTE_SEARCH = "search"
-    const val ROUTE_PLAYER = "player"
-    const val ROUTE_SETTINGS = "settings"
-    const val ROUTE_ABOUT = "about"
+object HiTvRoutes {
+    const val SPLASH = "splash"
+    const val HOME = "home"
+    const val SPORTS = "sports"
+    const val MOVIES = "movies"
+    const val CHANNELS = "channels"
+    const val SETTINGS = "settings"
+    const val FAVORITES = "favorites"
+    const val CHANNEL_MANAGER = "channel_manager"
+    const val ADMIN_CONFIG = "admin_config"
+    const val PLAYER_CHANNEL = "player/ch/{channelId}"
+    const val PLAYER_MOVIE = "player/mv/{movieId}"
+
+    fun channelPlayerRoute(id: String): String = "player/ch/${Uri.encode(id)}"
+    fun moviePlayerRoute(id: String): String = "player/mv/${Uri.encode(id)}"
 }
 
-private data class NovaNavDest(
+private data class HiTvNavItem(
     val route: String,
     val label: String,
     val selectedIcon: ImageVector,
@@ -109,151 +100,171 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val container = (application as NovaTvApp).container
+        val container = (application as HiTvApp).container
         setContent {
-            val vm: NovaTvViewModel = viewModel(factory = NovaTvViewModel.Factory(container))
-            NovaTvRoot(vm)
+            val vm: HiTvViewModel = viewModel(factory = HiTvViewModel.Factory(container))
+            HiTvRoot(vm)
         }
     }
 }
 
 @Composable
-private fun NovaTvRoot(viewModel: NovaTvViewModel) {
+private fun HiTvRoot(viewModel: HiTvViewModel) {
     val prefs by viewModel.prefs.collectAsStateWithLifecycle()
-    val strings = novaStringsFor(prefs.language)
+    val strings = hiTvStringsFor(prefs.language)
     val direction = if (prefs.language.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
 
     CompositionLocalProvider(
         LocalLayoutDirection provides direction,
-        LocalNovaStrings provides strings,
+        LocalHiTvStrings provides strings,
     ) {
-        NovaTvTheme(isArabic = prefs.language.isRtl) {
-            NovaTvAppScaffold(viewModel)
+        HiTvTheme(isArabic = prefs.language.isRtl) {
+            HiTvAppScaffold(viewModel)
         }
     }
 }
 
 @Composable
-private fun NovaTvAppScaffold(viewModel: NovaTvViewModel) {
-    val strings = LocalNovaStrings.current
+private fun HiTvAppScaffold(viewModel: HiTvViewModel) {
+    val strings = LocalHiTvStrings.current
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = backStackEntry?.destination?.route ?: NovaRoutes.ROUTE_SPLASH
+    val currentRoute = backStackEntry?.destination?.route ?: HiTvRoutes.SPLASH
 
     val prefs by viewModel.prefs.collectAsStateWithLifecycle()
-    val catalogState by viewModel.catalogState.collectAsStateWithLifecycle()
-    val catalogStats by viewModel.catalogStats.collectAsStateWithLifecycle()
-    val favorites by viewModel.favorites.collectAsStateWithLifecycle()
-    val cachedCount by viewModel.cachedCount.collectAsStateWithLifecycle()
-    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
-    val activeChannel by viewModel.activeChannel.collectAsStateWithLifecycle()
-    val checkingIds by viewModel.checkingIds.collectAsStateWithLifecycle()
-    val lastMonitorCheckMillis by viewModel.lastMonitorCheckMillis.collectAsStateWithLifecycle()
+    val isOnline by viewModel.isOnline.collectAsStateWithLifecycle()
+    val isUnmeteredFast by viewModel.isUnmeteredFast.collectAsStateWithLifecycle()
+    val syncState by viewModel.syncState.collectAsStateWithLifecycle()
+    val sourceStatuses by viewModel.sourceStatuses.collectAsStateWithLifecycle()
+    val moroccoChannels by viewModel.moroccoChannels.collectAsStateWithLifecycle()
+    val popularChannels by viewModel.popularChannels.collectAsStateWithLifecycle()
+    val sportsChannels by viewModel.sportsChannels.collectAsStateWithLifecycle()
+    val documentaryChannels by viewModel.documentaryChannels.collectAsStateWithLifecycle()
+    val newsChannels by viewModel.newsChannels.collectAsStateWithLifecycle()
+    val playableChannels by viewModel.playableChannels.collectAsStateWithLifecycle()
+    val recentlyWatched by viewModel.recentlyWatched.collectAsStateWithLifecycle()
+    val movies by viewModel.movies.collectAsStateWithLifecycle()
+    val countries by viewModel.countries.collectAsStateWithLifecycle()
+    val categoryCounts by viewModel.categoryCounts.collectAsStateWithLifecycle()
+    val totalEnabledCount by viewModel.totalEnabledCount.collectAsStateWithLifecycle()
+    val brokenCount by viewModel.brokenCount.collectAsStateWithLifecycle()
+    val favoriteCount by viewModel.favoriteCount.collectAsStateWithLifecycle()
+    val orderedChannelIds by viewModel.orderedChannelIds.collectAsStateWithLifecycle()
+    val isValidatingStreams by viewModel.isValidatingStreams.collectAsStateWithLifecycle()
+    val validationSummary by viewModel.validationSummary.collectAsStateWithLifecycle()
+    val filter by viewModel.filter.collectAsStateWithLifecycle()
+    val favQuery by viewModel.favoritesFilterQuery.collectAsStateWithLifecycle()
 
-    var countryCodeArg by rememberSaveable { mutableStateOf("") }
-    var countryTitleArg by rememberSaveable { mutableStateOf("") }
+    val pagedChannels = viewModel.pagedChannels.collectAsLazyPagingItems()
+    val pagedManagerChannels = viewModel.pagedManagerChannels.collectAsLazyPagingItems()
+    val pagedFavorites = viewModel.pagedFavorites.collectAsLazyPagingItems()
+    val isAnySourceSyncing = remember(sourceStatuses) { sourceStatuses.values.any { it.isSyncing } }
 
-    val favoriteIds = remember(favorites) { favorites.map { it.id }.toSet() }
+    val navItems = remember(strings) {
+        listOf(
+            HiTvNavItem(HiTvRoutes.HOME, strings.navHome, Icons.Filled.Home, Icons.Outlined.Home),
+            HiTvNavItem(HiTvRoutes.SPORTS, strings.navSports, HiTvIcons.Sports, HiTvIcons.Sports),
+            HiTvNavItem(HiTvRoutes.MOVIES, strings.navMovies, HiTvIcons.Movies, HiTvIcons.Movies),
+            HiTvNavItem(HiTvRoutes.CHANNELS, strings.navChannels, HiTvIcons.Tv, HiTvIcons.Tv),
+            HiTvNavItem(HiTvRoutes.SETTINGS, strings.navSettings, Icons.Filled.Settings, Icons.Outlined.Settings),
+        )
+    }
 
-    val topDestinations = listOf(
-        NovaNavDest(NovaRoutes.ROUTE_HOME, strings.navHome, Icons.Filled.Home, Icons.Outlined.Home),
-        NovaNavDest(NovaRoutes.ROUTE_ALL, strings.navChannels, Icons.Filled.LiveTv, Icons.Outlined.LiveTv),
-        NovaNavDest(NovaRoutes.ROUTE_COUNTRIES, strings.navCountries, Icons.Filled.Public, Icons.Outlined.Public),
-        NovaNavDest(NovaRoutes.ROUTE_FAVORITES, strings.navFavorites, Icons.Filled.Star, Icons.Outlined.StarBorder),
-        NovaNavDest(NovaRoutes.ROUTE_SEARCH, strings.navSearch, Icons.Filled.Search, Icons.Outlined.Search),
-    )
-
-    val topLevelRoutes = topDestinations.map { it.route }.toSet()
-    val showChrome = currentRoute in topLevelRoutes
+    val topRoutes = remember(navItems) { navItems.map { it.route }.toSet() }
+    val showChrome = currentRoute in topRoutes
+    val isPlayerRoute = currentRoute.startsWith("player/")
 
     val navigateTab: (String) -> Unit = { route ->
         navController.navigate(route) {
-            popUpTo(NovaRoutes.ROUTE_HOME) { saveState = true }
+            popUpTo(HiTvRoutes.HOME) { saveState = true }
             launchSingleTop = true
             restoreState = true
         }
     }
 
-    val playChannel: (com.example.data.model.TvChannel) -> Unit = { ch ->
-        viewModel.openChannel(ch)
-        navController.navigate(NovaRoutes.ROUTE_PLAYER)
+    val openChannel: (String) -> Unit = { id ->
+        navController.navigate(HiTvRoutes.channelPlayerRoute(id))
     }
+
+    val openMovie: (String) -> Unit = { id ->
+        navController.navigate(HiTvRoutes.moviePlayerRoute(id))
+    }
+
+    val openFilteredList: (String?, String?) -> Unit = { country, category ->
+        viewModel.setChannelFilter(country = country, category = category)
+        navigateTab(HiTvRoutes.CHANNELS)
+    }
+
+    val isArabic = prefs.language == AppLanguage.ARABIC
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
 
         Scaffold(
-            contentWindowInsets = WindowInsets.safeDrawing,
-            containerColor = NovaBackground,
-            topBar = {
-                if (showChrome) {
-                    NovaTopBar(
-                        isRefreshing = isRefreshing,
-                        onRefresh = { viewModel.loadCatalog(forceRefresh = true) },
-                        onSearch = { navigateTab(NovaRoutes.ROUTE_SEARCH) },
-                        onOpenSettings = { navController.navigate(NovaRoutes.ROUTE_SETTINGS) },
-                        onOpenAbout = { navController.navigate(NovaRoutes.ROUTE_ABOUT) },
-                    )
-                }
-            },
+            contentWindowInsets = if (isPlayerRoute) WindowInsets(0) else WindowInsets.safeDrawing,
+            containerColor = HiBlack,
             bottomBar = {
                 if (showChrome && !useRail) {
-                    NavigationBar(containerColor = NovaSurface, tonalElevation = 4.dp) {
-                        topDestinations.forEach { dest ->
-                            val selected = currentRoute == dest.route
+                    NavigationBar(containerColor = HiSurface, tonalElevation = 0.dp) {
+                        navItems.forEach { item ->
+                            val selected = currentRoute == item.route
                             NavigationBarItem(
                                 selected = selected,
-                                onClick = { navigateTab(dest.route) },
+                                onClick = { navigateTab(item.route) },
                                 icon = {
                                     Icon(
-                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = dest.label,
+                                        imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                                        contentDescription = item.label,
                                     )
                                 },
                                 label = {
                                     Text(
-                                        dest.label,
+                                        text = item.label,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     )
                                 },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = NovaLightBlue,
-                                    selectedTextColor = NovaLightBlue,
-                                    indicatorColor = NovaDarkBlue,
-                                    unselectedIconColor = NovaTextMuted,
-                                    unselectedTextColor = NovaTextMuted,
+                                    selectedIconColor = HiRed,
+                                    selectedTextColor = HiWhite,
+                                    indicatorColor = HiRedMuted,
+                                    unselectedIconColor = HiTextMuted,
+                                    unselectedTextColor = HiTextMuted,
                                 ),
-                                modifier = Modifier.testTag("nav_${dest.route}"),
+                                modifier = Modifier.testTag("nav_${item.route}"),
                             )
                         }
                     }
                 }
             },
         ) { innerPadding ->
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-            ) {
+            Row(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
                 if (showChrome && useRail) {
                     NavigationRail(
-                        containerColor = NovaSurface,
+                        containerColor = HiSurface,
                         modifier = Modifier.windowInsetsPadding(WindowInsets(0)),
                     ) {
-                        topDestinations.forEach { dest ->
-                            val selected = currentRoute == dest.route
+                        navItems.forEach { item ->
+                            val selected = currentRoute == item.route
                             NavigationRailItem(
                                 selected = selected,
-                                onClick = { navigateTab(dest.route) },
-                                icon = { Icon(if (selected) dest.selectedIcon else dest.unselectedIcon, contentDescription = dest.label) },
-                                label = { Text(dest.label, maxLines = 1) },
+                                onClick = { navigateTab(item.route) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                                        contentDescription = item.label,
+                                    )
+                                },
+                                label = { Text(item.label, maxLines = 1) },
                                 colors = NavigationRailItemDefaults.colors(
-                                    selectedIconColor = NovaLightBlue,
-                                    selectedTextColor = NovaLightBlue,
-                                    indicatorColor = NovaDarkBlue,
+                                    selectedIconColor = HiRed,
+                                    selectedTextColor = HiWhite,
+                                    indicatorColor = HiRedMuted,
+                                    unselectedIconColor = HiTextMuted,
+                                    unselectedTextColor = HiTextMuted,
                                 ),
+                                modifier = Modifier.testTag("rail_${item.route}"),
                             )
                         }
                     }
@@ -262,241 +273,268 @@ private fun NovaTvAppScaffold(viewModel: NovaTvViewModel) {
                 Column(modifier = Modifier.weight(1f).fillMaxSize()) {
                     NavHost(
                         navController = navController,
-                        startDestination = NovaRoutes.ROUTE_SPLASH,
+                        startDestination = HiTvRoutes.SPLASH,
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        composable(NovaRoutes.ROUTE_SPLASH) {
+                        composable(HiTvRoutes.SPLASH) {
                             SplashScreen(
                                 onFinished = {
-                                    navController.navigate(NovaRoutes.ROUTE_HOME) {
-                                        popUpTo(NovaRoutes.ROUTE_SPLASH) { inclusive = true }
+                                    navController.navigate(HiTvRoutes.HOME) {
+                                        popUpTo(HiTvRoutes.SPLASH) { inclusive = true }
                                     }
-                                }
+                                },
                             )
                         }
 
-                        composable(NovaRoutes.ROUTE_HOME) {
+                        composable(HiTvRoutes.HOME) {
                             HomeScreen(
-                                catalogState = catalogState,
-                                httpsOnly = prefs.showHttpsOnly,
-                                favoriteIds = favoriteIds,
-                                onRetryCatalog = { viewModel.loadCatalog(true) },
-                                onOpenRoute = { key ->
-                                    when (key) {
-                                        "morocco" -> navController.navigate(NovaRoutes.ROUTE_MOROCCO)
-                                        "arabic" -> navController.navigate(NovaRoutes.ROUTE_ARABIC)
-                                        "bein" -> navController.navigate(NovaRoutes.ROUTE_BEIN)
-                                        "all" -> navigateTab(NovaRoutes.ROUTE_ALL)
-                                        "sports" -> navController.navigate(NovaRoutes.ROUTE_SPORTS)
-                                        "news" -> navController.navigate(NovaRoutes.ROUTE_NEWS)
-                                        "movies_ent" -> navController.navigate(NovaRoutes.ROUTE_MOVIES_ENT)
-                                        "kids" -> navController.navigate(NovaRoutes.ROUTE_KIDS)
-                                        "countries" -> navigateTab(NovaRoutes.ROUTE_COUNTRIES)
-                                    }
-                                },
-                                onPlayChannel = playChannel,
+                                languageCode = prefs.language.code,
+                                moroccoChannels = moroccoChannels,
+                                popularChannels = popularChannels,
+                                sportsChannels = sportsChannels,
+                                documentaryChannels = documentaryChannels,
+                                newsChannels = newsChannels,
+                                playableChannels = playableChannels,
+                                recentlyWatched = recentlyWatched,
+                                movies = movies,
+                                countries = countries,
+                                categoryCounts = categoryCounts,
+                                syncState = syncState,
+                                onToggleLanguage = viewModel::toggleLanguage,
+                                onRefresh = viewModel::refreshCatalog,
+                                onOpenSearch = { openFilteredList(null, null) },
+                                onDismissSync = viewModel::clearSyncBanner,
+                                onOpenMorocco = { openFilteredList("Morocco", null) },
+                                onOpenSports = { navigateTab(HiTvRoutes.SPORTS) },
+                                onOpenMovies = { navigateTab(HiTvRoutes.MOVIES) },
+                                onOpenCountry = { country -> openFilteredList(country, null) },
+                                onOpenCategory = { category -> openFilteredList(null, category) },
+                                onOpenChannel = openChannel,
+                                onOpenMovie = openMovie,
                                 onToggleFavorite = viewModel::toggleFavorite,
                             )
                         }
 
-                        composable(NovaRoutes.ROUTE_ARABIC) {
-                            ArabicTvScreen(
-                                catalogState = catalogState,
-                                httpsOnly = prefs.showHttpsOnly,
-                                favoriteIds = favoriteIds,
-                                checkingIds = checkingIds,
-                                onBack = { navController.popBackStack() },
-                                onRetryCatalog = { viewModel.loadCatalog(true) },
-                                onCheckBatch = { list -> viewModel.checkBatchAvailability(list, maxCount = 12) },
-                                onPlayChannel = playChannel,
+                        composable(HiTvRoutes.SPORTS) {
+                            SportsScreen(
+                                sportsChannels = sportsChannels,
+                                onOpenChannel = openChannel,
                                 onToggleFavorite = viewModel::toggleFavorite,
                             )
                         }
 
-                        composable(NovaRoutes.ROUTE_MOROCCO) {
-                            MoroccoTvScreen(
-                                catalogState = catalogState,
-                                httpsOnly = prefs.showHttpsOnly,
-                                favoriteIds = favoriteIds,
-                                checkingIds = checkingIds,
-                                lastMonitorCheckMillis = lastMonitorCheckMillis,
-                                onBack = { navController.popBackStack() },
-                                onRetryCatalog = { viewModel.loadCatalog(true) },
-                                onCheckBatch = { list -> viewModel.checkBatchAvailability(list, maxCount = 24) },
-                                onPlayChannel = playChannel,
-                                onToggleFavorite = viewModel::toggleFavorite,
+                        composable(HiTvRoutes.MOVIES) {
+                            MoviesScreen(
+                                movies = movies,
+                                isArabic = isArabic,
+                                onOpenMovie = openMovie,
                             )
                         }
 
-                        composable(NovaRoutes.ROUTE_BEIN) {
-                            BeinSportsScreen(
-                                catalogState = catalogState,
-                                favoriteIds = favoriteIds,
-                                checkingIds = checkingIds,
-                                onBack = { navController.popBackStack() },
-                                onCheckBatch = { list -> viewModel.checkBatchAvailability(list, maxCount = 12) },
-                                onPlayChannel = playChannel,
-                                onToggleFavorite = viewModel::toggleFavorite,
-                            )
-                        }
-
-                        composable(NovaRoutes.ROUTE_ALL) {
-                            ChannelCatalogScreen(
-                                title = strings.allChannelsTitle,
-                                catalogState = catalogState,
-                                httpsOnly = prefs.showHttpsOnly,
-                                favoriteIds = favoriteIds,
-                                checkingIds = checkingIds,
-                                onRetryCatalog = { viewModel.loadCatalog(true) },
-                                onCheckBatch = viewModel::checkBatchAvailability,
-                                onPlayChannel = playChannel,
-                                onToggleFavorite = viewModel::toggleFavorite,
-                            )
-                        }
-
-                        composable(NovaRoutes.ROUTE_SPORTS) {
-                            SportsCenterScreen(
-                                catalogState = catalogState,
-                                httpsOnly = prefs.showHttpsOnly,
-                                favoriteIds = favoriteIds,
-                                checkingIds = checkingIds,
-                                onBack = { navController.popBackStack() },
-                                onRetryCatalog = { viewModel.loadCatalog(true) },
-                                onOpenBein = { navController.navigate(NovaRoutes.ROUTE_BEIN) },
-                                onCheckBatch = { list -> viewModel.checkBatchAvailability(list, maxCount = 12) },
-                                onPlayChannel = playChannel,
-                                onToggleFavorite = viewModel::toggleFavorite,
-                            )
-                        }
-
-                        composable(NovaRoutes.ROUTE_NEWS) {
-                            ChannelCatalogScreen(
-                                title = strings.newsTitle,
-                                catalogState = catalogState,
-                                httpsOnly = prefs.showHttpsOnly,
-                                favoriteIds = favoriteIds,
-                                checkingIds = checkingIds,
-                                allowedCategories = setOf(ChannelCategory.NEWS),
-                                showBackButton = true,
-                                onBack = { navController.popBackStack() },
-                                onRetryCatalog = { viewModel.loadCatalog(true) },
-                                onCheckBatch = viewModel::checkBatchAvailability,
-                                onPlayChannel = playChannel,
-                                onToggleFavorite = viewModel::toggleFavorite,
-                            )
-                        }
-
-                        composable(NovaRoutes.ROUTE_MOVIES_ENT) {
-                            ChannelCatalogScreen(
-                                title = strings.moviesEntTitle,
-                                catalogState = catalogState,
-                                httpsOnly = prefs.showHttpsOnly,
-                                favoriteIds = favoriteIds,
-                                checkingIds = checkingIds,
-                                allowedCategories = setOf(ChannelCategory.MOVIES, ChannelCategory.ENTERTAINMENT),
-                                showBackButton = true,
-                                onBack = { navController.popBackStack() },
-                                onRetryCatalog = { viewModel.loadCatalog(true) },
-                                onCheckBatch = viewModel::checkBatchAvailability,
-                                onPlayChannel = playChannel,
-                                onToggleFavorite = viewModel::toggleFavorite,
-                            )
-                        }
-
-                        composable(NovaRoutes.ROUTE_KIDS) {
-                            ChannelCatalogScreen(
-                                title = strings.kidsTitle,
-                                catalogState = catalogState,
-                                httpsOnly = prefs.showHttpsOnly,
-                                favoriteIds = favoriteIds,
-                                checkingIds = checkingIds,
-                                allowedCategories = setOf(ChannelCategory.KIDS),
-                                showBackButton = true,
-                                onBack = { navController.popBackStack() },
-                                onRetryCatalog = { viewModel.loadCatalog(true) },
-                                onCheckBatch = viewModel::checkBatchAvailability,
-                                onPlayChannel = playChannel,
-                                onToggleFavorite = viewModel::toggleFavorite,
-                            )
-                        }
-
-                        composable(NovaRoutes.ROUTE_COUNTRIES) {
-                            CountriesScreen(
-                                catalogState = catalogState,
-                                httpsOnly = prefs.showHttpsOnly,
-                                onRetryCatalog = { viewModel.loadCatalog(true) },
-                                onCountrySelected = { code, title ->
-                                    countryCodeArg = code
-                                    countryTitleArg = title
-                                    navController.navigate(NovaRoutes.ROUTE_COUNTRY_CHANNELS)
-                                },
-                            )
-                        }
-
-                        composable(NovaRoutes.ROUTE_COUNTRY_CHANNELS) {
-                            ChannelCatalogScreen(
-                                title = countryTitleArg.ifBlank { strings.countriesTitle },
-                                catalogState = catalogState,
-                                httpsOnly = prefs.showHttpsOnly,
-                                favoriteIds = favoriteIds,
-                                checkingIds = checkingIds,
-                                countryFilterCode = countryCodeArg,
-                                showBackButton = true,
-                                onBack = { navController.popBackStack() },
-                                onRetryCatalog = { viewModel.loadCatalog(true) },
-                                onCheckBatch = viewModel::checkBatchAvailability,
-                                onPlayChannel = playChannel,
-                                onToggleFavorite = viewModel::toggleFavorite,
-                            )
-                        }
-
-                        composable(NovaRoutes.ROUTE_FAVORITES) {
-                            FavoritesScreen(
-                                favorites = favorites,
-                                onPlayChannel = playChannel,
-                                onRemoveFavorite = viewModel::removeFavorite,
-                            )
-                        }
-
-                        composable(NovaRoutes.ROUTE_SEARCH) {
-                            SearchScreen(
-                                catalogState = catalogState,
-                                httpsOnly = prefs.showHttpsOnly,
-                                favoriteIds = favoriteIds,
-                                onPlayChannel = playChannel,
-                                onToggleFavorite = viewModel::toggleFavorite,
-                            )
-                        }
-
-                        composable(NovaRoutes.ROUTE_PLAYER) {
-                            val ch = activeChannel
-                            if (ch != null) {
-                                PlayerScreen(
-                                    channel = ch,
-                                    isFavorite = ch.id in favoriteIds,
-                                    isChecking = ch.id in checkingIds,
-                                    onBack = { navController.popBackStack() },
-                                    onToggleFavorite = { viewModel.toggleFavorite(ch) },
-                                    onCheckAvailability = { viewModel.checkAvailability(ch) },
-                                )
+                        composable(HiTvRoutes.CHANNELS) {
+                            val activeFilterLabel = remember(filter.country, filter.category, strings) {
+                                when {
+                                    filter.country != null -> strings.countryLabel(filter.country!!)
+                                    filter.category != null -> strings.categoryLabel(filter.category!!)
+                                    else -> null
+                                }
                             }
+                            ChannelListScreen(
+                                title = activeFilterLabel ?: strings.allChannelsTitle,
+                                pagingItems = pagedChannels,
+                                query = filter.query,
+                                favoritesOnlyMode = false,
+                                favoritesToggleActive = filter.favoritesOnly,
+                                hideBroken = filter.hideBroken,
+                                isSyncingBackground = isAnySourceSyncing,
+                                activeFilterLabel = activeFilterLabel,
+                                onQueryChange = viewModel::updateSearchQuery,
+                                onToggleFavoritesFilter = viewModel::toggleFavoritesFilter,
+                                onToggleHideBroken = viewModel::toggleHideBroken,
+                                onClearActiveFilter = viewModel::clearCountryAndCategoryFilter,
+                                onOpenChannel = openChannel,
+                                onToggleFavorite = viewModel::toggleFavorite,
+                            )
                         }
 
-                        composable(NovaRoutes.ROUTE_SETTINGS) {
+                        composable(HiTvRoutes.FAVORITES) {
+                            ChannelListScreen(
+                                title = strings.favoritesTitle,
+                                pagingItems = pagedFavorites,
+                                query = favQuery,
+                                favoritesOnlyMode = true,
+                                favoritesToggleActive = true,
+                                showBackButton = true,
+                                onBack = { navController.popBackStack() },
+                                onQueryChange = viewModel::updateFavoritesSearchQuery,
+                                onOpenChannel = openChannel,
+                                onToggleFavorite = viewModel::toggleFavorite,
+                            )
+                        }
+
+                        composable(HiTvRoutes.SETTINGS) {
+                            val proxyActive = prefs.snrtIntegrationEnabled &&
+                                (prefs.snrtBackendProxyUrl.ifBlank { viewModel.snrtBuildDefaultBaseUrl })
+                                    .startsWith("https://", ignoreCase = true)
                             SettingsScreen(
                                 prefs = prefs,
-                                cachedCount = cachedCount,
-                                catalogStats = catalogStats,
-                                onBack = { navController.popBackStack() },
-                                onLanguageSelected = viewModel::setAppLanguage,
-                                onToggleHttpsOnly = viewModel::setShowHttpsOnly,
-                                onRefreshCatalog = { viewModel.loadCatalog(true) },
-                                onClearCache = viewModel::clearCache,
+                                totalEnabledCount = totalEnabledCount,
+                                favoriteCount = favoriteCount,
+                                isSnrtApiConfigured = proxyActive,
+                                syncState = syncState,
+                                onSelectLanguage = viewModel::setLanguage,
+                                onOpenFavorites = { navController.navigate(HiTvRoutes.FAVORITES) },
+                                onOpenChannelManager = {
+                                    viewModel.setChannelFilter(country = null, category = null)
+                                    navController.navigate(HiTvRoutes.CHANNEL_MANAGER)
+                                },
+                                onOpenAdminConfig = { navController.navigate(HiTvRoutes.ADMIN_CONFIG) },
+                                onSaveAndRefreshUrl = viewModel::saveAndRefreshRemoteUrl,
+                                onRefreshNow = viewModel::refreshCatalog,
+                                onResetToSample = viewModel::resetToSample,
                             )
                         }
 
-                        composable(NovaRoutes.ROUTE_ABOUT) {
-                            AboutScreen(onBack = { navController.popBackStack() })
+                        composable(HiTvRoutes.ADMIN_CONFIG) {
+                            val proxyActive = prefs.snrtIntegrationEnabled &&
+                                (prefs.snrtBackendProxyUrl.ifBlank { viewModel.snrtBuildDefaultBaseUrl })
+                                    .startsWith("https://", ignoreCase = true)
+                            AdminConfigScreen(
+                                isArabic = isArabic,
+                                prefs = prefs,
+                                buildDefaultBaseUrl = viewModel.snrtBuildDefaultBaseUrl,
+                                isSnrtProxyActive = proxyActive,
+                                onBack = { navController.popBackStack() },
+                                onSaveConfig = viewModel::saveSnrtBackendConfig,
+                                onTestConnection = viewModel::testSnrtBackendProxy,
+                            )
+                        }
+
+                        composable(HiTvRoutes.CHANNEL_MANAGER) {
+                            ChannelManagerScreen(
+                                isArabic = isArabic,
+                                pagingItems = pagedManagerChannels,
+                                sourceStatuses = sourceStatuses,
+                                brokenCount = brokenCount,
+                                isValidating = isValidatingStreams,
+                                validationSummary = validationSummary,
+                                onBack = { navController.popBackStack() },
+                                onSyncIptvSource = { src -> viewModel.syncIptvOrgSource(src, force = true) },
+                                onSyncAllPriority = viewModel::syncAllPriorityCountries,
+                                onSaveChannel = viewModel::saveCustomChannel,
+                                onDeleteChannel = viewModel::deleteChannel,
+                                onImportM3uUrl = viewModel::importM3uFromUrl,
+                                onImportM3uFile = viewModel::importM3uFromUri,
+                                onValidateStreams = { viewModel.validateAllConfiguredStreams() },
+                                onRetestBroken = viewModel::retestBrokenStreams,
+                                onDeleteBroken = viewModel::deleteBrokenChannels,
+                            )
+                        }
+
+                        composable(
+                            route = HiTvRoutes.PLAYER_CHANNEL,
+                            arguments = listOf(navArgument("channelId") { type = NavType.StringType }),
+                        ) { entry ->
+                            val channelId = remember(entry) {
+                                Uri.decode(entry.arguments?.getString("channelId").orEmpty())
+                            }
+                            val channelFlow = remember(channelId) { viewModel.observeChannel(channelId) }
+                            val channel by channelFlow.collectAsStateWithLifecycle(initialValue = null)
+
+                            val currentIdx = remember(orderedChannelIds, channelId) {
+                                orderedChannelIds.indexOf(channelId)
+                            }
+                            val prevId = if (currentIdx > 0) orderedChannelIds[currentIdx - 1] else null
+                            val nextId = if (currentIdx >= 0 && currentIdx + 1 < orderedChannelIds.size) {
+                                orderedChannelIds[currentIdx + 1]
+                            } else {
+                                null
+                            }
+
+                            LaunchedEffect(channel?.id) {
+                                channel?.let { ch ->
+                                    viewModel.recordChannelWatched(ch)
+                                    viewModel.clearSyncBanner()
+                                }
+                            }
+
+                            PlayerScreen(
+                                title = channel?.name ?: strings.appName,
+                                subtitle = channel?.let {
+                                    "${strings.countryLabel(it.country)} • ${strings.categoryLabel(it.category)}"
+                                }.orEmpty(),
+                                logoUrl = channel?.logo.orEmpty(),
+                                streamType = channel?.parsedStreamType ?: StreamType.HLS,
+                                initialUrl = channel?.url.orEmpty(),
+                                isFavorite = channel?.isFavorite ?: false,
+                                showFavoriteButton = channel != null,
+                                isSnrt = channel?.isSnrt ?: false,
+                                isPaidAuthRequired = channel?.isPaidAuthRequired ?: false,
+                                isOnline = isOnline,
+                                isUnmeteredFast = isUnmeteredFast,
+                                channelIdForSnrt = channel?.id,
+                                hasPrevChannel = prevId != null,
+                                hasNextChannel = nextId != null,
+                                onPrevChannel = {
+                                    prevId?.let { id ->
+                                        navController.navigate(HiTvRoutes.channelPlayerRoute(id)) {
+                                            popUpTo(HiTvRoutes.PLAYER_CHANNEL) { inclusive = true }
+                                        }
+                                    }
+                                },
+                                onNextChannel = {
+                                    nextId?.let { id ->
+                                        navController.navigate(HiTvRoutes.channelPlayerRoute(id)) {
+                                            popUpTo(HiTvRoutes.PLAYER_CHANNEL) { inclusive = true }
+                                        }
+                                    }
+                                },
+                                onResolveSnrt = { id -> viewModel.resolveAuthorizedSnrt(id) },
+                                onReportPlaybackStatus = { status ->
+                                    channel?.id?.let { id -> viewModel.markChannelStatus(id, status) }
+                                },
+                                onBack = { navController.popBackStack() },
+                                onToggleFavorite = { channel?.id?.let(viewModel::toggleFavorite) },
+                            )
+                        }
+
+                        composable(
+                            route = HiTvRoutes.PLAYER_MOVIE,
+                            arguments = listOf(navArgument("movieId") { type = NavType.StringType }),
+                        ) { entry ->
+                            val movieId = remember(entry) {
+                                Uri.decode(entry.arguments?.getString("movieId").orEmpty())
+                            }
+                            val movieFlow = remember(movieId) { viewModel.observeMovie(movieId) }
+                            val movie by movieFlow.collectAsStateWithLifecycle(initialValue = null)
+
+                            LaunchedEffect(movie?.id) {
+                                movie?.let { viewModel.recordMovieWatched(it) }
+                            }
+
+                            PlayerScreen(
+                                title = movie?.let { if (isArabic) it.titleAr else it.title } ?: strings.appName,
+                                subtitle = movie?.let {
+                                    "${strings.moviesGenreLabel(it.genre)} • ${it.year} • ${strings.minutesShort(it.durationMin)}"
+                                }.orEmpty(),
+                                logoUrl = movie?.posterUrl.orEmpty(),
+                                streamType = StreamType.fromWire(movie?.streamType),
+                                initialUrl = movie?.streamUrl.orEmpty(),
+                                isFavorite = false,
+                                showFavoriteButton = false,
+                                isSnrt = false,
+                                isPaidAuthRequired = false,
+                                isOnline = isOnline,
+                                isUnmeteredFast = isUnmeteredFast,
+                                channelIdForSnrt = null,
+                                hasPrevChannel = false,
+                                hasNextChannel = false,
+                                onPrevChannel = {},
+                                onNextChannel = {},
+                                onResolveSnrt = { com.example.data.network.SnrtResolutionResult.NotConfigured },
+                                onBack = { navController.popBackStack() },
+                                onToggleFavorite = {},
+                            )
                         }
                     }
                 }

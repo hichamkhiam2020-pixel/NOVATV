@@ -7,46 +7,46 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 
-private val NovaTvDarkColorScheme = darkColorScheme(
-    primary = NovaLightBlue,
-    onPrimary = NovaBackground,
-    primaryContainer = NovaDarkBlue,
-    onPrimaryContainer = NovaTextPrimary,
-    secondary = NovaMainBlue,
-    onSecondary = NovaTextPrimary,
-    secondaryContainer = NovaSurfaceElevated,
-    onSecondaryContainer = NovaLightBlue,
-    tertiary = FavoriteGold,
-    onTertiary = NovaBackground,
-    background = NovaBackground,
-    onBackground = NovaTextPrimary,
-    surface = NovaSurface,
-    onSurface = NovaTextPrimary,
-    surfaceVariant = NovaSurfaceElevated,
-    onSurfaceVariant = NovaTextSecondary,
-    outline = NovaOutline,
-    outlineVariant = NovaSurfaceHighest,
-    error = StatusOffline,
-    onError = NovaTextPrimary,
+private val HiTvDarkColorScheme = darkColorScheme(
+    primary = HiRed,
+    onPrimary = HiWhite,
+    primaryContainer = HiRedMuted,
+    onPrimaryContainer = HiWhite,
+    secondary = HiRedBright,
+    onSecondary = HiWhite,
+    secondaryContainer = HiSurfaceElevated,
+    onSecondaryContainer = HiWhite,
+    tertiary = HiFavoriteGold,
+    onTertiary = HiBlack,
+    background = HiBlack,
+    onBackground = HiWhite,
+    surface = HiSurface,
+    onSurface = HiWhite,
+    surfaceVariant = HiSurfaceElevated,
+    onSurfaceVariant = HiTextSecondary,
+    outline = HiOutline,
+    outlineVariant = HiSurfaceHighlight,
+    error = HiRedBright,
+    onError = HiWhite,
 )
 
-private val NovaTvShapes = Shapes(
+private val HiTvShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
     small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(26.dp),
 )
 
 @Composable
-fun NovaTvTheme(
-    isArabic: Boolean = false,
+fun HiTvTheme(
+    isArabic: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(
-        colorScheme = NovaTvDarkColorScheme,
-        typography = buildNovaTvTypography(isArabic),
-        shapes = NovaTvShapes,
+        colorScheme = HiTvDarkColorScheme,
+        typography = buildHiTvTypography(isArabic),
+        shapes = HiTvShapes,
         content = content,
     )
 }

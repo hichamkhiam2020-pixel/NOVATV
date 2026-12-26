@@ -1,6 +1,6 @@
 {
-  "name": "NOVATV",
-  "description": "Worldwide free-to-watch TV channel directory with Media3 ExoPlayer HLS playback, Arabic (RTL), French, and English. Developed by HICHAM KM.",
+  "name": "HI TV",
+  "description": "Premium red and black Android streaming app by HICHAM KHIAM featuring Moroccan SNRT TV integration, Room catalog for 5,000+ channels, Sports, Movies, and Media3 ExoPlayer.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

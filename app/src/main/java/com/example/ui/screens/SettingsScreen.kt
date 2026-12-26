@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,277 +14,364 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Gavel
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.data.local.AppLanguage
-import com.example.data.local.NovaPreferences
-import com.example.data.model.CatalogStats
-import com.example.ui.i18n.LocalNovaStrings
-import com.example.ui.theme.NovaBackground
-import com.example.ui.theme.NovaDarkBlue
-import com.example.ui.theme.NovaLightBlue
-import com.example.ui.theme.NovaMainBlue
-import com.example.ui.theme.NovaOutline
-import com.example.ui.theme.NovaSurface
-import com.example.ui.theme.NovaSurfaceElevated
-import com.example.ui.theme.NovaTextPrimary
-import com.example.ui.theme.NovaTextSecondary
+import com.example.data.local.HiTvPrefs
+import com.example.data.model.AppLanguage
+import com.example.data.model.SyncState
+import com.example.ui.components.SectionHeader
+import com.example.ui.i18n.LocalHiTvStrings
+import com.example.ui.theme.HiBlack
+import com.example.ui.theme.HiFavoriteGold
+import com.example.ui.theme.HiLiveGreen
+import com.example.ui.theme.HiOutline
+import com.example.ui.theme.HiRed
+import com.example.ui.theme.HiRedMuted
+import com.example.ui.theme.HiSurface
+import com.example.ui.theme.HiTextMuted
+import com.example.ui.theme.HiTextSecondary
+import com.example.ui.theme.HiWarningAmber
+import com.example.ui.theme.HiWhite
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun SettingsScreen(
-    prefs: NovaPreferences,
-    cachedCount: Int,
-    catalogStats: CatalogStats = CatalogStats(),
-    onBack: () -> Unit,
-    onLanguageSelected: (AppLanguage) -> Unit,
-    onToggleHttpsOnly: (Boolean) -> Unit,
-    onRefreshCatalog: () -> Unit,
-    onClearCache: () -> Unit,
+    prefs: HiTvPrefs,
+    totalEnabledCount: Int,
+    favoriteCount: Int,
+    isSnrtApiConfigured: Boolean,
+    syncState: SyncState,
+    onSelectLanguage: (AppLanguage) -> Unit,
+    onOpenFavorites: () -> Unit,
+    onOpenChannelManager: () -> Unit,
+    onOpenAdminConfig: () -> Unit,
+    onSaveAndRefreshUrl: (String) -> Unit,
+    onRefreshNow: () -> Unit,
+    onResetToSample: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    BackHandler(onBack = onBack)
-    val strings = LocalNovaStrings.current
-    var clearedNote by remember { mutableStateOf(false) }
+    val strings = LocalHiTvStrings.current
+    var urlInput by rememberSaveable(prefs.remoteJsonUrl) { mutableStateOf(prefs.remoteJsonUrl) }
+    var localError by remember { mutableStateOf<String?>(null) }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(NovaBackground),
+    val formattedSyncDate = remember(prefs.lastSyncMillis, prefs.language) {
+        if (prefs.lastSyncMillis <= 0L) strings.neverSynced
+        else {
+            val locale = if (prefs.language == AppLanguage.ARABIC) Locale.forLanguageTag("ar") else Locale.FRENCH
+            SimpleDateFormat("yyyy-MM-dd HH:mm", locale).format(Date(prefs.lastSyncMillis))
+        }
+    }
+
+    val isRefreshing = syncState is SyncState.Refreshing
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize().background(HiBlack),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Surface(color = NovaBackground, shadowElevation = 1.dp) {
+        item(key = "settings_title") {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                IconButton(onClick = onBack, modifier = Modifier.testTag("settings_back_button")) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = NovaLightBlue)
-                }
-                Spacer(Modifier.width(4.dp))
-                Text(strings.settingsTitle, style = MaterialTheme.typography.titleLarge, color = NovaTextPrimary)
-            }
-        }
-
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 720.dp),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                item {
-                    NovaSectionCard(strings.languageSection, Icons.Filled.Language) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AppLanguage.entries.forEach { lang ->
-                                val selected = prefs.language == lang
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .clickable { onLanguageSelected(lang) }
-                                        .testTag("lang_option_${lang.code}"),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (selected) NovaDarkBlue else NovaSurfaceElevated,
-                                    border = BorderStroke(1.dp, if (selected) NovaLightBlue else NovaOutline),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(lang.nativeLabel, style = MaterialTheme.typography.titleMedium, color = NovaTextPrimary)
-                                            if (lang.isRtl) {
-                                                Spacer(Modifier.width(8.dp))
-                                                Text(
-                                                    "RTL",
-                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                    color = NovaLightBlue,
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(50.dp))
-                                                        .background(NovaMainBlue.copy(alpha = 0.25f))
-                                                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                                                )
-                                            }
-                                        }
-                                        Icon(
-                                            imageVector = if (selected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
-                                            contentDescription = null,
-                                            tint = if (selected) NovaLightBlue else NovaTextSecondary,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                item {
-                    NovaSectionCard(strings.securitySection, Icons.Filled.Lock) {
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(strings.httpsOnlyTitle, style = MaterialTheme.typography.titleMedium, color = NovaTextPrimary)
-                                Text(strings.httpsOnlyDesc, style = MaterialTheme.typography.bodySmall, color = NovaTextSecondary)
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Switch(
-                                checked = prefs.showHttpsOnly,
-                                onCheckedChange = onToggleHttpsOnly,
-                                colors = SwitchDefaults.colors(checkedTrackColor = NovaMainBlue, checkedThumbColor = NovaLightBlue),
-                                modifier = Modifier.testTag("https_only_switch"),
-                            )
-                        }
-                    }
-                }
-
-                item {
-                    NovaSectionCard(strings.catalogSection, Icons.Filled.Storage) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(strings.catalogSourceLabel, style = MaterialTheme.typography.bodySmall, color = NovaLightBlue)
-                            Text(
-                                if (clearedNote) strings.cacheCleared else strings.cachedChannelsLabel(cachedCount),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = NovaTextPrimary,
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                                Button(
-                                    onClick = onRefreshCatalog,
-                                    colors = ButtonDefaults.buttonColors(containerColor = NovaMainBlue),
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.weight(1f).height(48.dp),
-                                ) {
-                                    Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(strings.refreshCatalog, color = Color.White, maxLines = 1)
-                                }
-                                OutlinedButton(
-                                    onClick = {
-                                        onClearCache()
-                                        clearedNote = true
-                                    },
-                                    border = BorderStroke(1.dp, NovaOutline),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = NovaTextSecondary),
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.weight(1f).height(48.dp),
-                                ) {
-                                    Icon(Icons.Filled.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(strings.clearCache, maxLines = 1)
-                                }
-                            }
-                        }
-                    }
-                }
-
-                item {
-                    NovaSectionCard(strings.catalogStatsTitle, Icons.Filled.Storage) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            StatRow(strings.statDiscovered, catalogStats.totalDiscovered)
-                            StatRow(strings.statUnique, catalogStats.totalUnique)
-                            StatRow(strings.statArabic, catalogStats.totalArabic)
-                            StatRow(strings.statSports, catalogStats.totalSports)
-                            StatRow(strings.statMorocco, catalogStats.totalMorocco)
-                            StatRow(strings.statPlayable, catalogStats.totalPlayable)
-                            StatRow(strings.statVerifiedLive, catalogStats.totalVerifiedLive)
-                            StatRow(strings.statUnavailable, catalogStats.totalUnavailable)
-                            StatRow(strings.statAuthorized, catalogStats.totalAuthorizedForRedistribution)
-                            StatRow(strings.statExternalApp, catalogStats.totalExternalAppRequired)
-                        }
-                    }
-                }
-
-                item {
-                    NovaSectionCard(strings.legalSection, Icons.Filled.Gavel) {
-                        Text(strings.legalNoticeBody, style = MaterialTheme.typography.bodySmall, color = NovaTextSecondary)
-                    }
-                }
-                item { Spacer(Modifier.height(16.dp)) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatRow(label: String, value: Int) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = NovaTextSecondary)
-        Text(
-            text = value.toString(),
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-            color = NovaLightBlue,
-        )
-    }
-}
-
-@Composable
-private fun NovaSectionCard(
-    title: String,
-    icon: ImageVector,
-    content: @Composable () -> Unit,
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = NovaSurface,
-        border = BorderStroke(1.dp, NovaOutline),
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(NovaDarkBlue),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(icon, contentDescription = null, tint = NovaLightBlue, modifier = Modifier.size(18.dp))
-                }
-                Spacer(Modifier.width(10.dp))
-                Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = NovaTextPrimary)
+                        .size(width = 4.dp, height = 24.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(HiRed),
+                )
+                Text(strings.settingsTitle, style = MaterialTheme.typography.headlineSmall, color = HiWhite)
             }
-            content()
+        }
+
+        // Quick Favorites Shortcut
+        item(key = "favorites_shortcut") {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(onClick = onOpenFavorites)
+                    .testTag("settings_open_favorites"),
+                shape = RoundedCornerShape(14.dp),
+                color = HiSurface,
+                border = BorderStroke(1.dp, HiOutline),
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(Icons.Filled.Star, contentDescription = null, tint = HiFavoriteGold)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(strings.openFavorites, style = MaterialTheme.typography.titleSmall, color = HiWhite)
+                        Text(strings.totalFavoritesLabel(favoriteCount), style = MaterialTheme.typography.bodySmall, color = HiTextSecondary)
+                    }
+                }
+            }
+        }
+
+        // Channel Manager & M3U Importer Shortcut
+        item(key = "manager_shortcut") {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(onClick = onOpenChannelManager)
+                    .testTag("settings_open_manager"),
+                shape = RoundedCornerShape(14.dp),
+                color = HiSurface,
+                border = BorderStroke(1.dp, HiRed.copy(alpha = 0.55f)),
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(Icons.Filled.Refresh, contentDescription = null, tint = HiRed)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (prefs.language == AppLanguage.ARABIC) "قنوات IPTV-org وإدارة القوائم" else "Playlists IPTV-org & gestion",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = HiWhite,
+                        )
+                        Text(
+                            text = if (prefs.language == AppLanguage.ARABIC) "المغرب، فرنسا، ألمانيا، إسبانيا، العالمية وفحص الروابط" else "MA, FR, DE, ES, Mondial, import M3U et vérification",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = HiTextSecondary,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Language selector
+        item(key = "language_card") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionHeader(title = strings.languageSection)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LanguageOptionCard(
+                        label = strings.languageArabic,
+                        selected = prefs.language == AppLanguage.ARABIC,
+                        onClick = { onSelectLanguage(AppLanguage.ARABIC) },
+                        modifier = Modifier.weight(1f).testTag("settings_lang_ar"),
+                    )
+                    LanguageOptionCard(
+                        label = strings.languageFrench,
+                        selected = prefs.language == AppLanguage.FRENCH,
+                        onClick = { onSelectLanguage(AppLanguage.FRENCH) },
+                        modifier = Modifier.weight(1f).testTag("settings_lang_fr"),
+                    )
+                }
+            }
+        }
+
+        // Authorized SNRT Retrofit API Status
+        item(key = "snrt_api_card") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionHeader(title = strings.snrtApiSection)
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = HiSurface,
+                    border = BorderStroke(
+                        1.dp,
+                        if (isSnrtApiConfigured) HiLiveGreen.copy(alpha = 0.6f) else HiOutline,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = onOpenAdminConfig)
+                        .testTag("settings_open_admin_config"),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = if (isSnrtApiConfigured) strings.snrtApiConfigured else strings.snrtApiNotConfigured,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (isSnrtApiConfigured) HiLiveGreen else HiWhite,
+                        )
+                        Text(
+                            text = strings.snrtApiHelper,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = HiTextSecondary,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Remote JSON catalog manager
+        item(key = "catalog_card") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionHeader(title = strings.catalogSection)
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = HiSurface,
+                    border = BorderStroke(1.dp, HiOutline),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(strings.totalCachedLabel(totalEnabledCount), style = MaterialTheme.typography.titleSmall, color = HiWhite)
+                        Text(strings.lastUpdatedLabel(formattedSyncDate), style = MaterialTheme.typography.bodySmall, color = HiTextMuted)
+
+                        Spacer(modifier = Modifier.height(2.dp))
+
+                        OutlinedTextField(
+                            value = urlInput,
+                            onValueChange = {
+                                urlInput = it
+                                localError = null
+                            },
+                            label = { Text(strings.remoteUrlLabel) },
+                            placeholder = { Text(strings.remoteUrlPlaceholder, color = HiTextMuted) },
+                            supportingText = {
+                                Text(localError ?: strings.remoteUrlHelper, color = if (localError != null) HiRed else HiTextMuted)
+                            },
+                            isError = localError != null,
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = HiRed,
+                                unfocusedBorderColor = HiOutline,
+                                focusedLabelColor = HiRed,
+                                unfocusedLabelColor = HiTextSecondary,
+                                focusedTextColor = HiWhite,
+                                unfocusedTextColor = HiWhite,
+                                cursorColor = HiRed,
+                            ),
+                            modifier = Modifier.fillMaxWidth().testTag("settings_remote_url_input"),
+                        )
+
+                        Button(
+                            onClick = {
+                                val trimmed = urlInput.trim()
+                                if (trimmed.isNotEmpty() && !trimmed.startsWith("https://", ignoreCase = true)) {
+                                    localError = strings.urlInvalidHttps
+                                } else {
+                                    localError = null
+                                    onSaveAndRefreshUrl(trimmed)
+                                }
+                            },
+                            enabled = !isRefreshing,
+                            colors = ButtonDefaults.buttonColors(containerColor = HiRed, contentColor = HiWhite),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("settings_save_refresh_button"),
+                        ) {
+                            if (isRefreshing) {
+                                CircularProgressIndicator(color = HiWhite, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                            } else {
+                                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            }
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Text(strings.saveAndRefresh, fontWeight = FontWeight.Bold)
+                        }
+
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedButton(
+                                onClick = onRefreshNow,
+                                enabled = !isRefreshing,
+                                border = BorderStroke(1.dp, HiOutline),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f).height(48.dp).testTag("settings_refresh_now_button"),
+                            ) {
+                                Text(strings.refreshNow, color = HiWhite, maxLines = 1)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    urlInput = ""
+                                    localError = null
+                                    onResetToSample()
+                                },
+                                enabled = !isRefreshing,
+                                border = BorderStroke(1.dp, HiOutline),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f).height(48.dp).testTag("settings_reset_sample_button"),
+                            ) {
+                                Text(strings.resetSample, color = HiTextSecondary, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // About & Developer Credit
+        item(key = "about_card") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionHeader(title = strings.aboutSection)
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = HiSurface,
+                    border = BorderStroke(1.dp, HiOutline),
+                ) {
+                    Text(
+                        text = strings.aboutDeveloperLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = HiTextSecondary,
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LanguageOptionCard(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier
+            .height(54.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) HiRedMuted else HiSurface,
+        border = BorderStroke(1.dp, if (selected) HiRed else HiOutline),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        ) {
+            if (selected) {
+                Icon(Icons.Filled.Check, contentDescription = null, tint = HiRed, modifier = Modifier.size(18.dp))
+            }
+            Text(label, style = MaterialTheme.typography.titleSmall, color = HiWhite, maxLines = 1)
         }
     }
 }

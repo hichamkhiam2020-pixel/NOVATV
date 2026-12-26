@@ -1,63 +1,54 @@
 package com.example.ui.screens
 
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
+import androidx.annotation.OptIn
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.FullscreenExit
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.OpenInBrowser
-import androidx.compose.material.icons.filled.OpenInNew
-import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -65,11 +56,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -79,413 +69,456 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackGroup
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
-import com.example.data.model.StreamAvailability
-import com.example.data.model.TvChannel
-import com.example.data.network.M3uParser
-import com.example.ui.components.AvailabilityBadge
-import com.example.ui.components.ChannelLogoBadge
-import com.example.ui.i18n.LocalNovaStrings
-import com.example.ui.theme.FavoriteGold
-import com.example.ui.theme.NovaBackground
-import com.example.ui.theme.NovaDarkBlue
-import com.example.ui.theme.NovaLightBlue
-import com.example.ui.theme.NovaMainBlue
-import com.example.ui.theme.NovaOutline
-import com.example.ui.theme.NovaSurface
-import com.example.ui.theme.NovaTextPrimary
-import com.example.ui.theme.NovaTextSecondary
-import com.example.ui.theme.StatusOffline
-import com.example.ui.theme.StatusOnline
-import com.example.ui.theme.StatusWarning
-import com.example.utils.OfficialLinks
+import com.example.data.model.ChannelItem
+import com.example.data.model.StreamType
+import com.example.data.network.SnrtResolutionResult
+import com.example.ui.components.ChannelLogoBox
+import com.example.ui.components.HiTvIcons
+import com.example.ui.i18n.LocalHiTvStrings
+import com.example.ui.theme.HiBlack
+import com.example.ui.theme.HiFavoriteGold
+import com.example.ui.theme.HiLiveGreen
+import com.example.ui.theme.HiRed
+import com.example.ui.theme.HiSurface
+import com.example.ui.theme.HiTextSecondary
+import com.example.ui.theme.HiWhite
+import kotlinx.coroutines.delay
 
-@androidx.annotation.OptIn(UnstableApi::class)
-@OptIn(ExperimentalLayoutApi::class)
+private data class VideoQualityOption(
+    val label: String,
+    val height: Int,
+    val trackGroup: TrackGroup? = null,
+    val trackIndex: Int = -1,
+)
+
 @Composable
 fun PlayerScreen(
-    channel: TvChannel,
+    title: String,
+    subtitle: String,
+    logoUrl: String,
+    streamType: StreamType,
+    initialUrl: String,
     isFavorite: Boolean,
-    isChecking: Boolean,
+    showFavoriteButton: Boolean,
+    isSnrt: Boolean,
+    isPaidAuthRequired: Boolean,
+    isOnline: Boolean,
+    isUnmeteredFast: Boolean = true,
+    channelIdForSnrt: String?,
+    hasPrevChannel: Boolean,
+    hasNextChannel: Boolean,
+    onPrevChannel: () -> Unit,
+    onNextChannel: () -> Unit,
+    onResolveSnrt: suspend (String) -> SnrtResolutionResult,
+    onReportPlaybackStatus: (com.example.data.model.StreamStatus) -> Unit = {},
     onBack: () -> Unit,
     onToggleFavorite: () -> Unit,
-    onCheckAvailability: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    val strings = LocalNovaStrings.current
+    val strings = LocalHiTvStrings.current
     val context = LocalContext.current
-    val activity = context as? Activity
-    val lifecycleOwner = LocalLifecycleOwner.current
+    val view = LocalView.current
+    val activity = remember(context) { context.findActivity() }
 
-    val canAttemptPlayback = channel.hasPlayableUrl
+    var isLandscapeFullscreen by remember { mutableStateOf(false) }
+    var webCustomFullscreen by remember { mutableStateOf(false) }
+    var overlayVisible by remember { mutableStateOf(true) }
+    var retryToken by remember { mutableIntStateOf(0) }
+    var isActuallyPlayingLive by remember(initialUrl, channelIdForSnrt) { mutableStateOf(false) }
 
-    var isFullscreen by remember { mutableStateOf(false) }
-    var isBuffering by remember { mutableStateOf(canAttemptPlayback) }
-    var isPlaying by remember { mutableStateOf(false) }
-    var playbackError by remember(channel.id) {
-        mutableStateOf(
-            when {
-                channel.availability == StreamAvailability.SUBSCRIPTION_REQUIRED -> strings.playerErrorSubscription
-                channel.streamUrl.isBlank() -> strings.playerErrorNoStream
-                !channel.isHttps -> strings.playerErrorHttp
-                else -> null
+    // SNRT authorized API resolution state
+    var resolvedUrl by remember(initialUrl, channelIdForSnrt) { mutableStateOf(initialUrl) }
+    var resolvedType by remember(streamType, channelIdForSnrt) { mutableStateOf(streamType) }
+    var snrtResolving by remember(channelIdForSnrt, initialUrl) { mutableStateOf(false) }
+    var snrtStatusError by remember(channelIdForSnrt, initialUrl) { mutableStateOf<SnrtResolutionResult?>(null) }
+
+    LaunchedEffect(channelIdForSnrt, initialUrl, retryToken) {
+        if (isSnrt && initialUrl.isBlank() && channelIdForSnrt != null) {
+            snrtResolving = true
+            snrtStatusError = null
+            when (val res = onResolveSnrt(channelIdForSnrt)) {
+                is SnrtResolutionResult.Ready -> {
+                    resolvedUrl = res.streamUrl
+                    resolvedType = StreamType.fromWire(res.streamType)
+                }
+                else -> snrtStatusError = res
             }
-        )
+            snrtResolving = false
+        } else {
+            resolvedUrl = initialUrl
+            resolvedType = streamType
+            snrtStatusError = null
+        }
     }
+
+    // Shared pro-player controls state for ExoPlayer
+    var isPlaying by remember { mutableStateOf(true) }
     var volume by remember { mutableFloatStateOf(1f) }
     var isMuted by remember { mutableStateOf(false) }
-    var showOverlayControls by remember { mutableStateOf(true) }
+    var showVolumeSlider by remember { mutableStateOf(false) }
+    var showQualityDialog by remember { mutableStateOf(false) }
+    var qualityOptions by remember { mutableStateOf<List<VideoQualityOption>>(emptyList()) }
+    var selectedQualityLabel by remember { mutableStateOf("Auto") }
+    var applyQualityCallback by remember { mutableStateOf<((VideoQualityOption) -> Unit)?>(null) }
+    var togglePlayCallback by remember { mutableStateOf<(() -> Unit)?>(null) }
 
-    val exoPlayer = remember(channel.id) {
-        val headers = HashMap<String, String>()
-        channel.sourceReferer?.takeIf { it.isNotBlank() }?.let { headers["Referer"] = it }
-        val httpFactory = DefaultHttpDataSource.Factory()
-            .setUserAgent(channel.sourceUserAgent?.ifBlank { null } ?: "NOVATV/1.0 Android")
-            .setDefaultRequestProperties(headers)
-            .setAllowCrossProtocolRedirects(false)
-
-        ExoPlayer.Builder(context)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(httpFactory))
-            .build()
-            .apply {
-                playWhenReady = true
-                if (canAttemptPlayback) {
-                    setMediaItem(MediaItem.fromUri(channel.streamUrl))
-                    prepare()
+    val applyFullscreen = remember(activity, view) {
+        { fullscreen: Boolean ->
+            activity?.let { act ->
+                act.requestedOrientation = if (fullscreen) {
+                    ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                } else {
+                    ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                 }
+                val controller = WindowCompat.getInsetsController(act.window, view)
+                controller.systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                if (fullscreen) controller.hide(WindowInsetsCompat.Type.systemBars())
+                else controller.show(WindowInsetsCompat.Type.systemBars())
             }
+        }
     }
 
-    fun toggleFullscreen() {
-        isFullscreen = !isFullscreen
+    DisposableEffect(Unit) {
         activity?.let { act ->
-            val controller = WindowCompat.getInsetsController(act.window, act.window.decorView)
-            if (isFullscreen) {
-                act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                controller.hide(WindowInsetsCompat.Type.systemBars())
-            } else {
+            val controller = WindowCompat.getInsetsController(act.window, view)
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose {
+            activity?.let { act ->
                 act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                val controller = WindowCompat.getInsetsController(act.window, view)
                 controller.show(WindowInsetsCompat.Type.systemBars())
             }
         }
     }
 
+    // Auto-reconnect when device returns online after an error
+    var lastOnline by remember { mutableStateOf(isOnline) }
+    LaunchedEffect(isOnline) {
+        if (!lastOnline && isOnline && resolvedUrl.isNotBlank()) {
+            retryToken++
+        }
+        lastOnline = isOnline
+    }
+
     BackHandler {
-        if (isFullscreen) {
-            toggleFullscreen()
+        if (isLandscapeFullscreen) {
+            isLandscapeFullscreen = false
+            applyFullscreen(false)
         } else {
             onBack()
         }
     }
 
-    LaunchedEffect(volume, isMuted) {
-        exoPlayer.volume = if (isMuted) 0f else volume
-    }
-
-    DisposableEffect(exoPlayer, lifecycleOwner) {
-        val listener = object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                isBuffering = playbackState == Player.STATE_BUFFERING
-                if (playbackState == Player.STATE_READY) {
-                    playbackError = null
-                }
-            }
-
-            override fun onIsPlayingChanged(playing: Boolean) {
-                isPlaying = playing
-            }
-
-            override fun onPlayerError(error: PlaybackException) {
-                isBuffering = false
-                isPlaying = false
-                playbackError = when {
-                    !channel.isHttps -> strings.playerErrorHttp
-                    channel.availability == StreamAvailability.SUBSCRIPTION_REQUIRED -> strings.playerErrorSubscription
-                    else -> strings.playerErrorGeneric
-                }
-            }
-        }
-        exoPlayer.addListener(listener)
-
-        val lifecycleObserver = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
-                exoPlayer.pause()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
-
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
-            exoPlayer.removeListener(listener)
-            exoPlayer.release()
-            activity?.let { act ->
-                act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                WindowCompat.getInsetsController(act.window, act.window.decorView)
-                    .show(WindowInsetsCompat.Type.systemBars())
-            }
-        }
-    }
-
-    val retryPlayback: () -> Unit = {
-        if (canAttemptPlayback) {
-            playbackError = null
-            isBuffering = true
-            exoPlayer.setMediaItem(MediaItem.fromUri(channel.streamUrl))
-            exoPlayer.prepare()
-            exoPlayer.playWhenReady = true
-        }
-    }
-
-    val verifiedLive = channel.availability == StreamAvailability.VERIFIED_LIVE && !channel.isVodOrDelayed
-
-    Column(
-        modifier = modifier
+    Box(
+        modifier = Modifier
             .fillMaxSize()
-            .background(NovaBackground),
+            .background(HiBlack)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) {
+                overlayVisible = !overlayVisible
+                if (!overlayVisible) showVolumeSlider = false
+            },
     ) {
-        // Video Player Surface
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (isFullscreen) Modifier.weight(1f)
-                    else Modifier.aspectRatio(16f / 9f)
-                )
-                .background(Color.Black)
-                .clickable { showOverlayControls = !showOverlayControls }
-                .testTag("video_player_surface"),
-        ) {
-            AndroidView(
-                factory = { ctx ->
-                    PlayerView(ctx).apply {
-                        useController = false
-                        player = exoPlayer
-                        layoutParams = FrameLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                        )
-                    }
-                },
-                update = { view ->
-                    if (view.player !== exoPlayer) {
-                        view.player = exoPlayer
-                    }
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
-
-            // Buffering Spinner
-            if (isBuffering && playbackError == null) {
-                Column(
-                    modifier = Modifier.align(Alignment.Center),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    CircularProgressIndicator(color = NovaLightBlue, trackColor = NovaDarkBlue)
-                    Spacer(Modifier.height(10.dp))
-                    Text(strings.playerBuffering, color = Color.White, style = MaterialTheme.typography.bodySmall)
-                }
-            }
-
-            // Playback Error / Official App Overlay
-            if (playbackError != null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(NovaBackground.copy(alpha = 0.92f)),
-                    contentAlignment = Alignment.Center,
-                ) {
+        when {
+            snrtResolving -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(
-                        modifier = Modifier.padding(20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Icon(
-                            imageVector = if (channel.availability == StreamAvailability.SUBSCRIPTION_REQUIRED) {
-                                Icons.Filled.Lock
-                            } else {
-                                Icons.Filled.ErrorOutline
-                            },
-                            contentDescription = null,
-                            tint = if (channel.availability == StreamAvailability.SUBSCRIPTION_REQUIRED) FavoriteGold else StatusOffline,
-                            modifier = Modifier.size(38.dp),
-                        )
-                        Text(
-                            text = if (channel.availability == StreamAvailability.SUBSCRIPTION_REQUIRED) {
-                                strings.statusSubscriptionRequired
-                            } else {
-                                strings.playerErrorTitle
-                            },
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = NovaTextPrimary,
-                            textAlign = TextAlign.Center,
-                        )
-                        Text(
-                            text = playbackError.orEmpty(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = NovaTextSecondary,
-                            textAlign = TextAlign.Center,
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            if (canAttemptPlayback) {
-                                Button(
-                                    onClick = retryPlayback,
-                                    colors = ButtonDefaults.buttonColors(containerColor = NovaMainBlue),
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.testTag("player_retry_button"),
-                                ) {
-                                    Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(strings.playerRetry, color = Color.White, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                            if (!channel.officialAppPackage.isNullOrBlank()) {
-                                Button(
-                                    onClick = {
-                                        OfficialLinks.openOfficialAppOrStore(
-                                            context,
-                                            channel.officialAppPackage,
-                                            channel.officialWebUrl,
-                                        )
-                                    },
-                                    colors = ButtonDefaults.buttonColors(containerColor = NovaMainBlue),
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.testTag("player_open_app_overlay"),
-                                ) {
-                                    Icon(Icons.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(strings.openOfficialApp, color = Color.White, fontWeight = FontWeight.Bold)
-                                }
-                            } else if (!channel.officialWebUrl.isNullOrBlank()) {
-                                Button(
-                                    onClick = { OfficialLinks.openOfficialWebsite(context, channel.officialWebUrl) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = NovaMainBlue),
-                                    shape = RoundedCornerShape(12.dp),
-                                ) {
-                                    Icon(Icons.Filled.OpenInBrowser, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(strings.openOfficialWeb, color = Color.White, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
+                        CircularProgressIndicator(color = HiRed)
+                        Text(strings.playerLoading, color = HiWhite, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
+            isPaidAuthRequired && resolvedUrl.isBlank() -> {
+                PlayerErrorOverlay(
+                    title = strings.playerPaidAuthTitle,
+                    message = strings.playerPaidAuthBody,
+                    onRetry = null,
+                )
+            }
+            isSnrt && resolvedUrl.isBlank() -> {
+                val msg = when (val err = snrtStatusError) {
+                    is SnrtResolutionResult.Failed -> "${strings.playerSnrtAuthBody}\n(${err.reason})"
+                    else -> strings.playerSnrtAuthBody
+                }
+                PlayerErrorOverlay(
+                    title = strings.playerSnrtAuthTitle,
+                    message = msg,
+                    onRetry = { retryToken++ },
+                )
+            }
+            resolvedUrl.isBlank() -> {
+                PlayerErrorOverlay(
+                    title = strings.playerEmptyUrlTitle,
+                    message = strings.playerEmptyUrlBody,
+                    onRetry = null,
+                )
+            }
+            resolvedType == StreamType.HLS -> {
+                HlsProExoPlayer(
+                    url = resolvedUrl,
+                    retryToken = retryToken,
+                    isOnline = isOnline,
+                    isUnmeteredFast = isUnmeteredFast,
+                    effectiveVolume = if (isMuted) 0f else volume,
+                    onRetry = { retryToken++ },
+                    onPlaybackLiveState = { playing, live ->
+                        isPlaying = playing
+                        isActuallyPlayingLive = live
+                    },
+                    onReportPlaybackStatus = onReportPlaybackStatus,
+                    onTracksReady = { options, applyFn ->
+                        qualityOptions = options
+                        applyQualityCallback = applyFn
+                    },
+                    onBindPlayToggle = { fn -> togglePlayCallback = fn },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            resolvedType == StreamType.YOUTUBE -> {
+                InAppWebVideoPlayer(
+                    url = resolvedUrl,
+                    youtubeMode = true,
+                    retryToken = retryToken,
+                    onRetry = { retryToken++ },
+                    onCustomFullscreenChanged = { webCustomFullscreen = it },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            else -> {
+                InAppWebVideoPlayer(
+                    url = resolvedUrl,
+                    youtubeMode = false,
+                    retryToken = retryToken,
+                    onRetry = { retryToken++ },
+                    onCustomFullscreenChanged = { webCustomFullscreen = it },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
 
-            // Custom Controls Overlay
-            if (showOverlayControls) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Black.copy(alpha = 0.65f),
-                                    Color.Transparent,
-                                    Color.Black.copy(alpha = 0.72f),
-                                )
-                            )
-                        )
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.TopCenter)
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(
-                            onClick = { if (isFullscreen) toggleFullscreen() else onBack() },
-                            modifier = Modifier.testTag("player_back_button"),
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+        // Offline notice pill
+        if (!isOnline && !webCustomFullscreen) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(top = 64.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(HiRed.copy(alpha = 0.9f))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            ) {
+                Text(
+                    text = strings.playerOfflineNotice,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = HiWhite,
+                )
+            }
+        }
+
+        // Top Overlay Bar
+        AnimatedVisibility(
+            visible = overlayVisible && !webCustomFullscreen,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.TopCenter),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(listOf(HiBlack.copy(alpha = 0.88f), HiBlack.copy(alpha = 0f)))
+                    )
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                IconButton(
+                    onClick = {
+                        if (isLandscapeFullscreen) {
+                            isLandscapeFullscreen = false
+                            applyFullscreen(false)
+                        } else {
+                            onBack()
                         }
+                    },
+                    modifier = Modifier.testTag("player_back_button"),
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.back, tint = HiWhite)
+                }
+
+                ChannelLogoBox(
+                    channelName = title,
+                    logoUrl = logoUrl,
+                    size = 36.dp,
+                    accentSnrt = isSnrt,
+                )
+
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         Text(
-                            text = channel.name,
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = Color.White,
+                            text = title,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = HiWhite,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f, fill = false),
                         )
-                        // Honest live badge — only red/green LIVE when verified!
-                        val badgeColor = when {
-                            verifiedLive -> StatusOnline
-                            channel.availability == StreamAvailability.SUBSCRIPTION_REQUIRED -> FavoriteGold
-                            channel.availability == StreamAvailability.OFFLINE -> StatusOffline
-                            else -> StatusWarning
+                        // Honest LIVE indicator: ONLY shown when ExoPlayer confirms active playback
+                        if (isActuallyPlayingLive) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(HiRed)
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Box(modifier = Modifier.size(5.dp).clip(CircleShape).background(HiLiveGreen))
+                                Text(
+                                    text = strings.liveBadge,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = HiWhite,
+                                )
+                            }
                         }
-                        val badgeText = when {
-                            verifiedLive -> strings.statusVerifiedLive
-                            channel.availability == StreamAvailability.SUBSCRIPTION_REQUIRED -> strings.statusSubscriptionRequired
-                            channel.availability == StreamAvailability.OFFLINE -> strings.statusOffline
-                            channel.availability == StreamAvailability.REGION_RESTRICTED -> strings.statusRegionRestricted
-                            channel.availability == StreamAvailability.BROKEN_STREAM -> strings.statusBrokenStream
-                            channel.availability == StreamAvailability.NOT_AUTHORIZED -> strings.statusNotAuthorized
-                            channel.availability == StreamAvailability.HTTP_BLOCKED -> strings.statusHttpBlocked
-                            else -> strings.statusPlayableUnverified
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50.dp))
-                                .background(badgeColor.copy(alpha = 0.90f))
-                                .padding(horizontal = 8.dp, vertical = 3.dp),
-                        ) {
-                            Box(Modifier.size(6.dp).clip(CircleShape).background(Color.White))
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                badgeText,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = if (badgeColor == FavoriteGold || badgeColor == StatusWarning) NovaBackground else Color.White,
-                                maxLines = 1,
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
                     }
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = HiTextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
 
-                    // Bottom bar inside player
+                if (showFavoriteButton) {
+                    IconButton(
+                        onClick = onToggleFavorite,
+                        modifier = Modifier.testTag("player_favorite_button"),
+                    ) {
+                        Icon(
+                            imageVector = if (isFavorite) Icons.Filled.Star else HiTvIcons.StarOutline,
+                            contentDescription = if (isFavorite) strings.removeFromFavorites else strings.addToFavorites,
+                            tint = if (isFavorite) HiFavoriteGold else HiWhite,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Center Pro Transport Controls (Play/Pause, Previous, Next)
+        AnimatedVisibility(
+            visible = overlayVisible && !webCustomFullscreen && resolvedType == StreamType.HLS && resolvedUrl.isNotBlank() && !snrtResolving,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.Center),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                IconButton(
+                    onClick = onPrevChannel,
+                    enabled = hasPrevChannel,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(HiBlack.copy(alpha = 0.55f))
+                        .testTag("player_prev_channel"),
+                ) {
+                    Icon(
+                        HiTvIcons.SkipPrev,
+                        contentDescription = strings.playerPrevious,
+                        tint = if (hasPrevChannel) HiWhite else HiTextSecondary.copy(alpha = 0.4f),
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+
+                IconButton(
+                    onClick = { togglePlayCallback?.invoke() },
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(CircleShape)
+                        .background(HiRed)
+                        .testTag("player_play_pause"),
+                ) {
+                    Icon(
+                        imageVector = if (isPlaying) HiTvIcons.Pause else Icons.Filled.PlayArrow,
+                        contentDescription = if (isPlaying) strings.playerPause else strings.playerPlay,
+                        tint = HiWhite,
+                        modifier = Modifier.size(34.dp),
+                    )
+                }
+
+                IconButton(
+                    onClick = onNextChannel,
+                    enabled = hasNextChannel,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(HiBlack.copy(alpha = 0.55f))
+                        .testTag("player_next_channel"),
+                ) {
+                    Icon(
+                        HiTvIcons.SkipNext,
+                        contentDescription = strings.playerNext,
+                        tint = if (hasNextChannel) HiWhite else HiTextSecondary.copy(alpha = 0.4f),
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+            }
+        }
+
+        // Bottom Controls Bar (Volume, Quality, Fullscreen/Landscape)
+        AnimatedVisibility(
+            visible = overlayVisible && !webCustomFullscreen,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(listOf(HiBlack.copy(alpha = 0f), HiBlack.copy(alpha = 0.9f)))
+                    )
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            ) {
+                if (showVolumeSlider && resolvedType == StreamType.HLS) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.BottomCenter)
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IconButton(
-                            onClick = {
-                                if (playbackError != null) {
-                                    retryPlayback()
-                                } else if (exoPlayer.isPlaying) {
-                                    exoPlayer.pause()
-                                } else {
-                                    exoPlayer.play()
-                                }
-                            },
-                            modifier = Modifier.testTag("player_play_pause_button"),
-                        ) {
+                        IconButton(onClick = { isMuted = !isMuted }) {
                             Icon(
-                                imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                contentDescription = if (isPlaying) "Pause" else "Play",
-                                tint = Color.White,
-                                modifier = Modifier.size(28.dp),
-                            )
-                        }
-                        IconButton(
-                            onClick = { isMuted = !isMuted },
-                            modifier = Modifier.testTag("player_mute_button"),
-                        ) {
-                            Icon(
-                                imageVector = if (isMuted || volume == 0f) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                                contentDescription = strings.playerMute,
-                                tint = Color.White,
+                                imageVector = if (isMuted || volume == 0f) HiTvIcons.VolumeOff else HiTvIcons.VolumeUp,
+                                contentDescription = strings.playerVolume,
+                                tint = HiWhite,
                             )
                         }
                         Slider(
@@ -495,212 +528,327 @@ fun PlayerScreen(
                                 if (it > 0f) isMuted = false
                             },
                             colors = SliderDefaults.colors(
-                                thumbColor = NovaLightBlue,
-                                activeTrackColor = NovaLightBlue,
-                                inactiveTrackColor = Color.White.copy(alpha = 0.3f),
+                                thumbColor = HiRed,
+                                activeTrackColor = HiRed,
+                                inactiveTrackColor = HiWhite.copy(alpha = 0.28f),
                             ),
-                            modifier = Modifier.weight(1f).testTag("player_volume_slider"),
+                            modifier = Modifier.weight(1f),
                         )
-                        IconButton(
-                            onClick = { toggleFullscreen() },
-                            modifier = Modifier.testTag("player_fullscreen_button"),
-                        ) {
-                            Icon(
-                                imageVector = if (isFullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
-                                contentDescription = if (isFullscreen) strings.playerExitFullscreen else strings.playerFullscreen,
-                                tint = Color.White,
-                                modifier = Modifier.size(26.dp),
-                            )
-                        }
                     }
                 }
-            }
-        }
 
-        // Channel Details Panel
-        if (!isFullscreen) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = NovaSurface,
-                    border = BorderStroke(1.dp, NovaOutline),
+                Row(
                     modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        ChannelLogoBadge(channel.name, channel.logoUrl, sizeDp = 62)
-                        Spacer(Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = channel.name,
-                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                color = NovaTextPrimary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (!channel.nameArabic.isNullOrBlank() && !channel.nameArabic.equals(channel.name, ignoreCase = true)) {
-                                Text(
-                                    text = channel.nameArabic,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = NovaLightBlue,
+                    if (resolvedType == StreamType.HLS && resolvedUrl.isNotBlank()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = { showVolumeSlider = !showVolumeSlider },
+                                modifier = Modifier.testTag("player_volume_button"),
+                            ) {
+                                Icon(
+                                    imageVector = if (isMuted || volume == 0f) HiTvIcons.VolumeOff else HiTvIcons.VolumeUp,
+                                    contentDescription = strings.playerVolume,
+                                    tint = HiWhite,
                                 )
                             }
-                            Text(
-                                text = "${M3uParser.countryCodeToFlag(channel.countryCode)} ${channel.countryName} • ${channel.language}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = NovaTextSecondary,
-                            )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Text(
-                                    text = strings.categoryName(channel.category),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = NovaLightBlue,
-                                )
-                                if (!channel.streamQuality.isNullOrBlank()) {
+                            if (qualityOptions.isNotEmpty()) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { showQualityDialog = true }
+                                        .padding(horizontal = 10.dp, vertical = 12.dp)
+                                        .testTag("player_quality_button"),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Icon(HiTvIcons.SettingsTune, contentDescription = strings.playerQuality, tint = HiWhite, modifier = Modifier.size(18.dp))
                                     Text(
-                                        text = channel.streamQuality.uppercase(),
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                        color = NovaTextPrimary,
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(4.dp))
-                                            .background(NovaMainBlue.copy(alpha = 0.5f))
-                                            .padding(horizontal = 6.dp, vertical = 1.dp),
+                                        text = if (selectedQualityLabel == "Auto") strings.playerQualityAuto else selectedQualityLabel,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = HiWhite,
                                     )
                                 }
-                                AvailabilityBadge(channel.availability)
-                            }
-                            if (!channel.statusDetail.isNullOrBlank()) {
-                                Text(
-                                    text = channel.statusDetail,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = NovaTextSecondary,
-                                )
                             }
                         }
-                        IconButton(onClick = onToggleFavorite, modifier = Modifier.testTag("player_fav_button")) {
-                            Icon(
-                                imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                                contentDescription = strings.favoritesTitle,
-                                tint = if (isFavorite) FavoriteGold else NovaTextSecondary,
-                                modifier = Modifier.size(28.dp),
-                            )
-                        }
+                    } else {
+                        Spacer(modifier = Modifier.width(12.dp))
                     }
-                }
 
-                // Stream check & Retry buttons
-                if (canAttemptPlayback) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    IconButton(
+                        onClick = {
+                            isLandscapeFullscreen = !isLandscapeFullscreen
+                            applyFullscreen(isLandscapeFullscreen)
+                        },
+                        modifier = Modifier.testTag("player_fullscreen_button"),
                     ) {
-                        OutlinedButton(
-                            onClick = onCheckAvailability,
-                            enabled = !isChecking,
-                            border = BorderStroke(1.dp, NovaLightBlue.copy(alpha = 0.55f)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = NovaLightBlue),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1f).height(48.dp).testTag("player_check_status_button"),
-                        ) {
-                            Icon(Icons.Filled.Verified, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (isChecking) strings.verifying else strings.playerCheckStatus, maxLines = 1)
-                        }
-                        Button(
-                            onClick = retryPlayback,
-                            colors = ButtonDefaults.buttonColors(containerColor = NovaMainBlue),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1f).height(48.dp),
-                        ) {
-                            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(strings.playerRetry, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
-                        }
-                    }
-                }
-
-                // Official Broadcaster App / Website Links
-                if (!channel.officialAppPackage.isNullOrBlank() || !channel.officialWebUrl.isNullOrBlank()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        if (!channel.officialAppPackage.isNullOrBlank()) {
-                            Button(
-                                onClick = {
-                                    OfficialLinks.openOfficialAppOrStore(
-                                        context,
-                                        channel.officialAppPackage,
-                                        channel.officialWebUrl,
-                                    )
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = NovaDarkBlue),
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.weight(1f).height(48.dp).testTag("player_open_official_app"),
-                            ) {
-                                Icon(Icons.Filled.OpenInNew, contentDescription = null, tint = NovaLightBlue, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(strings.openOfficialApp, color = NovaTextPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            }
-                        }
-                        if (!channel.officialWebUrl.isNullOrBlank()) {
-                            OutlinedButton(
-                                onClick = { OfficialLinks.openOfficialWebsite(context, channel.officialWebUrl) },
-                                border = BorderStroke(1.dp, NovaOutline),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = NovaTextPrimary),
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.weight(1f).height(48.dp).testTag("player_open_official_web"),
-                            ) {
-                                Icon(Icons.Filled.OpenInBrowser, contentDescription = null, tint = NovaLightBlue, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(strings.openOfficialWeb, maxLines = 1)
-                            }
-                        }
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = NovaDarkBlue.copy(alpha = 0.45f),
-                    border = BorderStroke(1.dp, NovaOutline),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            text = strings.latencyNote,
-                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = NovaLightBlue,
-                        )
-                        if (!channel.rightsNote.isNullOrBlank()) {
-                            Text(
-                                text = channel.rightsNote,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = FavoriteGold,
-                            )
-                        }
-                        Text(
-                            text = strings.legalNoticeBody,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = NovaTextSecondary,
+                        Icon(
+                            imageVector = if (isLandscapeFullscreen) HiTvIcons.FullscreenExit else HiTvIcons.Fullscreen,
+                            contentDescription = if (isLandscapeFullscreen) strings.playerExitFullscreen else strings.playerEnterFullscreen,
+                            tint = HiWhite,
                         )
                     }
                 }
             }
         }
     }
+
+    if (showQualityDialog) {
+        AlertDialog(
+            onDismissRequest = { showQualityDialog = false },
+            containerColor = HiSurface,
+            title = { Text(strings.playerQuality, color = HiWhite) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    qualityOptions.forEach { opt ->
+                        val isSelected = selectedQualityLabel == opt.label
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    selectedQualityLabel = opt.label
+                                    applyQualityCallback?.invoke(opt)
+                                    showQualityDialog = false
+                                }
+                                .padding(horizontal = 12.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = if (opt.label == "Auto") strings.playerQualityAuto else opt.label,
+                                color = if (isSelected) HiRed else HiWhite,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                            )
+                            if (isSelected) {
+                                Icon(Icons.Filled.Check, contentDescription = null, tint = HiRed, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showQualityDialog = false }) {
+                    Text(strings.back, color = HiRed)
+                }
+            },
+        )
+    }
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun HlsProExoPlayer(
+    url: String,
+    retryToken: Int,
+    isOnline: Boolean,
+    isUnmeteredFast: Boolean,
+    effectiveVolume: Float,
+    onRetry: () -> Unit,
+    onPlaybackLiveState: (isPlaying: Boolean, isLiveReady: Boolean) -> Unit,
+    onReportPlaybackStatus: (com.example.data.model.StreamStatus) -> Unit,
+    onTracksReady: (List<VideoQualityOption>, (VideoQualityOption) -> Unit) -> Unit,
+    onBindPlayToggle: (() -> Unit) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val strings = LocalHiTvStrings.current
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    var isBuffering by remember(url, retryToken) { mutableStateOf(true) }
+    var hasError by remember(url, retryToken) { mutableStateOf(false) }
+    var errorDetail by remember(url, retryToken) { mutableStateOf<String?>(null) }
+    var autoRetryAttempt by remember(url) { mutableIntStateOf(0) }
+    var isAutoReconnecting by remember(url, retryToken) { mutableStateOf(false) }
+
+    // Connection-aware buffering: fast start on Wi-Fi, deeper cushion on cellular
+    val exoPlayer = remember(url, retryToken) {
+        val minBuf = if (isUnmeteredFast) 10_000 else 16_000
+        val maxBuf = if (isUnmeteredFast) 32_000 else 45_000
+        val startBuf = if (isUnmeteredFast) 1_000 else 2_000
+        val rebuf = if (isUnmeteredFast) 2_000 else 4_000
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(minBuf, maxBuf, startBuf, rebuf)
+            .build()
+        ExoPlayer.Builder(context)
+            .setLoadControl(loadControl)
+            .build()
+            .apply {
+                volume = effectiveVolume
+                setMediaItem(MediaItem.fromUri(url))
+                playWhenReady = true
+                prepare()
+            }
+    }
+
+    LaunchedEffect(exoPlayer, effectiveVolume) {
+        exoPlayer.volume = effectiveVolume
+    }
+
+    // Automatic retry with exponential backoff on temporary network errors (up to 3 attempts)
+    LaunchedEffect(hasError, isOnline, autoRetryAttempt) {
+        if (hasError && isOnline && autoRetryAttempt < 3) {
+            isAutoReconnecting = true
+            val backoffMs = when (autoRetryAttempt) {
+                0 -> 1_500L
+                1 -> 3_000L
+                else -> 5_000L
+            }
+            delay(backoffMs)
+            autoRetryAttempt++
+            onRetry()
+        } else {
+            isAutoReconnecting = false
+        }
+    }
+
+    DisposableEffect(exoPlayer, lifecycleOwner) {
+        onBindPlayToggle {
+            if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+        }
+
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                when (playbackState) {
+                    Player.STATE_BUFFERING -> isBuffering = true
+                    Player.STATE_READY -> {
+                        isBuffering = false
+                        hasError = false
+                        errorDetail = null
+                        autoRetryAttempt = 0
+                        onPlaybackLiveState(exoPlayer.isPlaying, true)
+                        onReportPlaybackStatus(com.example.data.model.StreamStatus.VERIFIED_LIVE)
+                    }
+                    Player.STATE_ENDED -> {
+                        isBuffering = false
+                        onPlaybackLiveState(false, false)
+                    }
+                    Player.STATE_IDLE -> Unit
+                }
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                onPlaybackLiveState(isPlaying, exoPlayer.playbackState == Player.STATE_READY)
+            }
+
+            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                val options = mutableListOf(VideoQualityOption(label = "Auto", height = Int.MAX_VALUE))
+                val seenHeights = mutableSetOf<Int>()
+                for (group in tracks.groups) {
+                    if (group.type == C.TRACK_TYPE_VIDEO) {
+                        for (i in 0 until group.length) {
+                            val h = group.getTrackFormat(i).height
+                            if (h > 0 && seenHeights.add(h)) {
+                                options.add(
+                                    VideoQualityOption(
+                                        label = "${h}p",
+                                        height = h,
+                                        trackGroup = group.mediaTrackGroup,
+                                        trackIndex = i,
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+                val sorted = options.sortedByDescending { it.height }
+                onTracksReady(sorted) { chosen ->
+                    val params = exoPlayer.trackSelectionParameters.buildUpon()
+                    if (chosen.trackGroup == null || chosen.trackIndex < 0) {
+                        params.clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                    } else {
+                        params.setOverrideForType(
+                            TrackSelectionOverride(chosen.trackGroup, chosen.trackIndex)
+                        )
+                    }
+                    exoPlayer.trackSelectionParameters = params.build()
+                }
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                isBuffering = false
+                hasError = true
+                errorDetail = error.errorCodeName
+                onPlaybackLiveState(false, false)
+                val permanent = error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND ||
+                    error.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED
+                if (permanent || autoRetryAttempt >= 2) {
+                    onReportPlaybackStatus(com.example.data.model.StreamStatus.UNAVAILABLE)
+                }
+            }
+        }
+        val lifecycleObserver = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> exoPlayer.pause()
+                Lifecycle.Event.ON_RESUME -> if (!hasError) exoPlayer.play()
+                else -> Unit
+            }
+        }
+        exoPlayer.addListener(listener)
+        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
+
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
+            exoPlayer.removeListener(listener)
+            exoPlayer.stop()
+            exoPlayer.release()
+        }
+    }
+
+    Box(modifier = modifier.fillMaxSize().background(HiBlack)) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                PlayerView(ctx).apply {
+                    layoutParams = FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                    )
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    useController = false // Custom HI TV Netflix-style overlay handles all controls
+                    player = exoPlayer
+                }
+            },
+            update = { view ->
+                if (view.player !== exoPlayer) view.player = exoPlayer
+            },
+        )
+
+        if ((isBuffering && !hasError) || isAutoReconnecting) {
+            Box(
+                modifier = Modifier.fillMaxSize().background(HiBlack.copy(alpha = 0.55f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    CircularProgressIndicator(color = HiRed)
+                    Text(
+                        text = if (isAutoReconnecting) strings.playerReconnecting else strings.playerLoading,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = HiWhite,
+                    )
+                }
+            }
+        }
+
+        if (hasError && !isAutoReconnecting) {
+            val detail = errorDetail?.let { "${strings.playerErrorGeneric}\n($it)" } ?: strings.playerErrorGeneric
+            PlayerErrorOverlay(
+                title = strings.playerErrorTitle,
+                message = detail,
+                onRetry = onRetry,
+            )
+        }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

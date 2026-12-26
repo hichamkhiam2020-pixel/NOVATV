@@ -3,38 +3,44 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-// NOVATV Blue Gradient Dark Palette
-val NovaLightBlue = Color(0xFF38BDF8)
-val NovaMainBlue = Color(0xFF2563EB)
-val NovaDarkBlue = Color(0xFF312E81)
-val NovaBackground = Color(0xFF0F172A)
+// HI TV Premium Cinematic Palette: Netflix Red (#E50914), Obsidian Black (#101010), White (#FFFFFF)
+val HiRed = Color(0xFFE50914)
+val HiRedBright = Color(0xFFFF1E2D)
+val HiRedDeep = Color(0xFFA80710)
+val HiRedMuted = Color(0xFF3B090C)
 
-val NovaSurface = Color(0xFF162038)
-val NovaSurfaceElevated = Color(0xFF1E2B4A)
-val NovaSurfaceHighest = Color(0xFF25355B)
-val NovaOutline = Color(0xFF2E406B)
+val HiBlack = Color(0xFF101010)
+val HiDeepBlack = Color(0xFF080808)
+val HiSurface = Color(0xFF181818)
+val HiSurfaceElevated = Color(0xFF222222)
+val HiSurfaceHighlight = Color(0xFF2C2C2C)
+val HiOutline = Color(0xFF303030)
 
-val NovaTextPrimary = Color(0xFFF8FAFC)
-val NovaTextSecondary = Color(0xFFB4C5E4)
-val NovaTextMuted = Color(0xFF7B90B8)
+val HiWhite = Color(0xFFFFFFFF)
+val HiTextSecondary = Color(0xFFCCCCCC)
+val HiTextMuted = Color(0xFF8C8C8C)
 
-val StatusOnline = Color(0xFF22C55E)
-val StatusOffline = Color(0xFFEF4444)
-val StatusWarning = Color(0xFFF59E0B)
-val FavoriteGold = Color(0xFFFBBF24)
+val HiLiveGreen = Color(0xFF00C853)
+val HiWarningAmber = Color(0xFFFFB300)
+val HiFavoriteGold = Color(0xFFFFD600)
 
-val NovaBlueGradient = Brush.linearGradient(
-    colors = listOf(NovaLightBlue, NovaMainBlue, NovaDarkBlue)
+val HiRedGlowBrush = Brush.verticalGradient(
+    colors = listOf(HiRed.copy(alpha = 0.28f), HiBlack)
 )
 
-val NovaButtonGradient = Brush.horizontalGradient(
-    colors = listOf(NovaLightBlue, NovaMainBlue)
+val HiHeroOverlayBrush = Brush.verticalGradient(
+    colors = listOf(
+        HiBlack.copy(alpha = 0.55f),
+        HiBlack.copy(alpha = 0.20f),
+        HiBlack.copy(alpha = 0.78f),
+        HiBlack,
+    )
 )
 
-val NovaCardGradient = Brush.verticalGradient(
-    colors = listOf(NovaSurfaceElevated, NovaSurface)
-)
-
-val NovaHeaderGradient = Brush.horizontalGradient(
-    colors = listOf(NovaDarkBlue, NovaMainBlue.copy(alpha = 0.85f))
+val HiPosterOverlayBrush = Brush.verticalGradient(
+    colors = listOf(
+        Color.Transparent,
+        HiBlack.copy(alpha = 0.35f),
+        HiBlack.copy(alpha = 0.94f),
+    )
 )

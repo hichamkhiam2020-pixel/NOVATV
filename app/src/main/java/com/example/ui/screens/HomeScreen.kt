@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -9,41 +10,30 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.ChildCare
-import androidx.compose.material.icons.filled.LiveTv
-import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.Newspaper
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.SportsSoccer
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
@@ -53,529 +43,514 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
-import com.example.data.model.CatalogState
-import com.example.data.model.ChannelCategory
-import com.example.data.model.StreamAvailability
-import com.example.data.model.TvChannel
-import com.example.ui.components.ChannelCard
-import com.example.ui.components.NovaEmptyState
-import com.example.ui.components.NovaLoadingState
-import com.example.ui.i18n.LocalNovaStrings
-import com.example.ui.theme.FavoriteGold
-import com.example.ui.theme.NovaBackground
-import com.example.ui.theme.NovaDarkBlue
-import com.example.ui.theme.NovaLightBlue
-import com.example.ui.theme.NovaMainBlue
-import com.example.ui.theme.NovaSurface
-import com.example.ui.theme.NovaTextPrimary
-import com.example.ui.theme.NovaTextSecondary
-import com.example.ui.theme.StatusOnline
-
-private data class QuickCategoryTile(
-    val label: String,
-    val icon: ImageVector,
-    val startColor: Color,
-    val endColor: Color,
-    val routeKey: String,
-)
+import com.example.data.model.ChannelItem
+import com.example.data.model.CountrySummary
+import com.example.data.model.HiTvCategory
+import com.example.data.model.MovieItem
+import com.example.data.model.RecentlyWatchedItem
+import com.example.data.model.SyncState
+import com.example.ui.components.CategoryGridCard
+import com.example.ui.components.CinematicChannelCard
+import com.example.ui.components.CountryCard
+import com.example.ui.components.HiTvLanguagePill
+import com.example.ui.components.HiTvWordmark
+import com.example.ui.components.MoviePosterCard
+import com.example.ui.components.RecentHistoryCard
+import com.example.ui.components.SectionHeader
+import com.example.ui.i18n.LocalHiTvStrings
+import com.example.ui.theme.HiBlack
+import com.example.ui.theme.HiHeroOverlayBrush
+import com.example.ui.theme.HiOutline
+import com.example.ui.theme.HiRed
+import com.example.ui.theme.HiRedMuted
+import com.example.ui.theme.HiSurface
+import com.example.ui.theme.HiTextSecondary
+import com.example.ui.theme.HiWhite
 
 @Composable
 fun HomeScreen(
-    catalogState: CatalogState,
-    httpsOnly: Boolean,
-    favoriteIds: Set<String>,
-    onRetryCatalog: () -> Unit,
-    onOpenRoute: (String) -> Unit,
-    onPlayChannel: (TvChannel) -> Unit,
-    onToggleFavorite: (TvChannel) -> Unit,
+    languageCode: String,
+    moroccoChannels: List<ChannelItem>,
+    popularChannels: List<ChannelItem>,
+    sportsChannels: List<ChannelItem>,
+    documentaryChannels: List<ChannelItem>,
+    newsChannels: List<ChannelItem>,
+    playableChannels: List<ChannelItem>,
+    recentlyWatched: List<RecentlyWatchedItem>,
+    movies: List<MovieItem>,
+    countries: List<CountrySummary>,
+    categoryCounts: Map<String, Int>,
+    syncState: SyncState,
+    onToggleLanguage: () -> Unit,
+    onRefresh: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onDismissSync: () -> Unit,
+    onOpenMorocco: () -> Unit,
+    onOpenSports: () -> Unit,
+    onOpenMovies: () -> Unit,
+    onOpenCountry: (String) -> Unit,
+    onOpenCategory: (String) -> Unit,
+    onOpenChannel: (String) -> Unit,
+    onOpenMovie: (String) -> Unit,
+    onToggleFavorite: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val strings = LocalNovaStrings.current
-    val previewHero = if (LocalInspectionMode.current) painterResource(R.drawable.img_novatv_hero) else null
+    val strings = LocalHiTvStrings.current
+    val isArabic = languageCode == "ar"
+    val categories = remember { HiTvCategory.ordered }
+    val heroPlayable = remember(playableChannels) { playableChannels.firstOrNull() }
 
-    val allChannels = remember(catalogState, httpsOnly) {
-        val raw = when (catalogState) {
-            is CatalogState.Success -> catalogState.channels
-            is CatalogState.Error -> catalogState.cachedChannels
-            CatalogState.Loading -> emptyList()
+    LazyColumn(
+        modifier = modifier.fillMaxSize().background(HiBlack),
+        contentPadding = PaddingValues(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(22.dp),
+    ) {
+        // Featured Netflix-style Cinematic Banner
+        item(key = "home_hero", contentType = "hero") {
+            FeaturedHeroBanner(
+                languageCode = languageCode,
+                isRefreshing = syncState is SyncState.Refreshing,
+                heroPlayable = heroPlayable,
+                onToggleLanguage = onToggleLanguage,
+                onRefresh = onRefresh,
+                onOpenSearch = onOpenSearch,
+                onWatchNow = {
+                    if (heroPlayable != null) onOpenChannel(heroPlayable.id) else onOpenMovies()
+                },
+            )
         }
-        if (httpsOnly) raw.filter { it.isHttps || it.streamUrl.isBlank() } else raw
-    }
 
-    val moroccoChannels = remember(allChannels) {
-        allChannels.filter { it.isMorocco }
-    }
-    val moroccoLiveCount = remember(moroccoChannels) {
-        moroccoChannels.count { it.availability == StreamAvailability.VERIFIED_LIVE && !it.isVodOrDelayed }
-    }
-    val arabicChannels = remember(allChannels) {
-        allChannels.filter { it.isArabic }
-    }
-    val beinChannels = remember(allChannels) {
-        allChannels.filter { it.isBeinMena }
-    }
-    val featured = remember(allChannels) {
-        allChannels
-            .filter { it.hasPlayableUrl && !it.logoUrl.isNullOrBlank() && !it.isMorocco }
-            .take(8)
-            .ifEmpty { allChannels.filter { it.hasPlayableUrl }.take(8) }
-    }
-    val sportsPreview = remember(allChannels) {
-        allChannels.filter { it.category == ChannelCategory.SPORTS && it.hasPlayableUrl }.take(4)
-    }
-    val newsPreview = remember(allChannels) {
-        allChannels.filter { it.category == ChannelCategory.NEWS && it.hasPlayableUrl }.take(4)
-    }
-
-    val tiles = listOf(
-        QuickCategoryTile(strings.moroccoScopeMorocco, Icons.Filled.LiveTv, Color(0xFF0E7490), NovaMainBlue, "morocco"),
-        QuickCategoryTile("Arabic TV", Icons.Filled.Public, Color(0xFF0284C7), NovaDarkBlue, "arabic"),
-        QuickCategoryTile(strings.sportsTitle, Icons.Filled.SportsSoccer, Color(0xFF0EA5E9), Color(0xFF1D4ED8), "sports"),
-        QuickCategoryTile("beIN MENA", Icons.Filled.SportsSoccer, Color(0xFF6D28D9), NovaDarkBlue, "bein"),
-        QuickCategoryTile(strings.allChannelsTitle, Icons.Filled.LiveTv, NovaLightBlue, NovaMainBlue, "all"),
-        QuickCategoryTile(strings.newsTitle, Icons.Filled.Newspaper, Color(0xFF38BDF8), Color(0xFF312E81), "news"),
-        QuickCategoryTile(strings.moviesEntTitle, Icons.Filled.Movie, Color(0xFF60A5FA), Color(0xFF3730A3), "movies_ent"),
-        QuickCategoryTile(strings.kidsTitle, Icons.Filled.ChildCare, Color(0xFF22D3EE), Color(0xFF2563EB), "kids"),
-        QuickCategoryTile(strings.countriesTitle, Icons.Filled.Public, Color(0xFF818CF8), Color(0xFF1E3A8A), "countries"),
-    )
-
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = 760.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            // Hero Banner
-            item {
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = NovaDarkBlue,
-                    border = BorderStroke(1.dp, NovaLightBlue.copy(alpha = 0.25f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(186.dp),
-                ) {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        AsyncImage(
-                            model = R.drawable.img_novatv_hero,
-                            contentDescription = strings.heroTitle,
-                            placeholder = previewHero,
-                            error = previewHero,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.horizontalGradient(
-                                        colors = listOf(
-                                            NovaBackground.copy(alpha = 0.88f),
-                                            NovaBackground.copy(alpha = 0.55f),
-                                            Color.Transparent,
-                                        )
-                                    )
-                                )
-                        )
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(20.dp),
-                            verticalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Column(modifier = Modifier.fillMaxWidth(0.78f)) {
-                                Text(
-                                    text = strings.heroTitle,
-                                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                    color = NovaTextPrimary,
-                                    maxLines = 2,
-                                )
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    text = strings.heroSubtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = NovaTextSecondary,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Button(
-                                    onClick = { onOpenRoute("all") },
-                                    colors = ButtonDefaults.buttonColors(containerColor = NovaMainBlue),
-                                    shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier.testTag("hero_explore_button"),
-                                ) {
-                                    Text(strings.exploreAll, color = Color.White, fontWeight = FontWeight.Bold)
-                                }
-                                if (allChannels.isNotEmpty()) {
-                                    Text(
-                                        text = strings.channelsCount(allChannels.size),
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = NovaLightBlue,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Prominent Dedicated Morocco Live TV Spotlight Card
-            item {
-                Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = Color.Transparent,
-                    border = BorderStroke(1.dp, NovaLightBlue.copy(alpha = 0.45f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .clickable { onOpenRoute("morocco") }
-                        .testTag("home_morocco_banner"),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(Color(0xFF0E7490).copy(alpha = 0.85f), NovaMainBlue, NovaDarkBlue)
-                                )
-                            )
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("🇲🇦", style = MaterialTheme.typography.headlineMedium)
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = strings.moroccoTitle,
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                color = NovaTextPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = strings.moroccoSubtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = NovaTextSecondary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(
-                                    text = strings.channelsCount(moroccoChannels.size),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = NovaLightBlue,
-                                )
-                                if (moroccoLiveCount > 0) {
-                                    Text(
-                                        text = "• ${strings.moroccoLiveBadgeCount(moroccoLiveCount)}",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = StatusOnline,
-                                    )
-                                }
-                            }
-                        }
-                        Icon(Icons.Filled.ChevronRight, contentDescription = strings.seeAll, tint = NovaLightBlue)
-                    }
-                }
-            }
-
-            // Prominent Dedicated Arabic TV Card
-            item {
-                Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = Color.Transparent,
-                    border = BorderStroke(1.dp, NovaLightBlue.copy(alpha = 0.35f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .clickable { onOpenRoute("arabic") }
-                        .testTag("home_arabic_banner"),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(Color(0xFF0369A1), NovaMainBlue.copy(alpha = 0.8f), NovaDarkBlue)
-                                )
-                            )
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(NovaLightBlue.copy(alpha = 0.18f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.Filled.Public, contentDescription = null, tint = NovaLightBlue, modifier = Modifier.size(24.dp))
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(
-                                text = strings.arabicTvTitle,
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                color = NovaTextPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = strings.arabicTvSubtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = NovaTextSecondary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = strings.channelsCount(arabicChannels.size),
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = NovaLightBlue,
-                            )
-                        }
-                        Icon(Icons.Filled.ChevronRight, contentDescription = strings.seeAll, tint = NovaLightBlue)
-                    }
-                }
-            }
-
-            // Prominent Dedicated beIN SPORTS MENA Arabic Card
-            item {
-                Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = Color.Transparent,
-                    border = BorderStroke(1.dp, FavoriteGold.copy(alpha = 0.40f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .clickable { onOpenRoute("bein") }
-                        .testTag("home_bein_banner"),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(Color(0xFF4C1D95).copy(alpha = 0.90f), NovaDarkBlue, NovaMainBlue.copy(alpha = 0.65f))
-                                )
-                            )
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(FavoriteGold.copy(alpha = 0.18f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.Filled.SportsSoccer, contentDescription = null, tint = FavoriteGold, modifier = Modifier.size(24.dp))
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(
-                                text = strings.beinTitle,
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                color = NovaTextPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = strings.beinSubtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = NovaTextSecondary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = strings.channelsCount(beinChannels.size),
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = FavoriteGold,
-                            )
-                        }
-                        Icon(Icons.Filled.ChevronRight, contentDescription = strings.seeAll, tint = FavoriteGold)
-                    }
-                }
-            }
-
-            // Offline warning banner if cached fallback
-            if (catalogState is CatalogState.Success && catalogState.warning != null) {
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = NovaSurface,
-                        border = BorderStroke(1.dp, NovaLightBlue.copy(alpha = 0.35f)),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = catalogState.warning,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = NovaLightBlue,
-                            modifier = Modifier.padding(12.dp),
-                        )
-                    }
-                }
-            }
-
-            // Quick Categories
-            item {
-                Text(
-                    text = strings.quickCategories,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = NovaTextPrimary,
+        // Sync Banner
+        item(key = "sync_banner", contentType = "banner") {
+            AnimatedVisibility(visible = syncState !is SyncState.Idle) {
+                SyncStatusBanner(
+                    syncState = syncState,
+                    onDismiss = onDismissSync,
+                    modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
-            item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(tiles, key = { it.routeKey }) { tile ->
-                        Surface(
-                            modifier = Modifier
-                                .width(130.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .clickable { onOpenRoute(tile.routeKey) }
-                                .testTag("quick_cat_${tile.routeKey}"),
-                            shape = RoundedCornerShape(18.dp),
-                            color = Color.Transparent,
-                            border = BorderStroke(1.dp, NovaLightBlue.copy(alpha = 0.25f)),
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .background(Brush.linearGradient(listOf(tile.startColor.copy(alpha = 0.28f), tile.endColor.copy(alpha = 0.55f))))
-                                    .padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.14f)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(tile.icon, contentDescription = null, tint = NovaLightBlue, modifier = Modifier.size(20.dp))
-                                }
-                                Text(
-                                    text = tile.label,
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = NovaTextPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
+        }
+
+        // 1. MOROCCO LIVE TV — TOP PRIORITY (All 10 SNRT + 2M + Moroccan broadcasters)
+        item(key = "morocco_header") {
+            SectionHeader(
+                title = strings.moroccoSectionTitle,
+                subtitle = strings.moroccoSectionSubtitle,
+                actionLabel = strings.viewAll,
+                onAction = onOpenMorocco,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
+        item(key = "morocco_row") {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(moroccoChannels, key = { it.id }, contentType = { "channel_card" }) { ch ->
+                    CinematicChannelCard(
+                        channel = ch,
+                        onClick = { onOpenChannel(ch.id) },
+                        onToggleFavorite = { onToggleFavorite(ch.id) },
+                    )
+                }
+            }
+        }
+
+        // 2. RECENTLY WATCHED
+        if (recentlyWatched.isNotEmpty()) {
+            item(key = "recent_header") {
+                SectionHeader(
+                    title = strings.recentlyWatchedTitle,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            item(key = "recent_row") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(recentlyWatched, key = { "rec_${it.id}" }, contentType = { "recent_card" }) { item ->
+                        RecentHistoryCard(
+                            item = item,
+                            onClick = {
+                                if (item.isMovie) onOpenMovie(item.id) else onOpenChannel(item.id)
+                            },
+                        )
                     }
                 }
             }
+        }
 
-            when (catalogState) {
-                CatalogState.Loading -> {
-                    item { NovaLoadingState(strings.loadingCatalog, strings.loadingCatalogSub) }
-                }
-                is CatalogState.Error -> {
-                    if (allChannels.isEmpty()) {
-                        item {
-                            NovaEmptyState(
-                                title = strings.errorLoadCatalog,
-                                subtitle = catalogState.message,
-                                actionLabel = strings.retry,
-                                onAction = onRetryCatalog,
-                            )
-                        }
+        // 3. POPULAR CHANNELS
+        if (popularChannels.isNotEmpty()) {
+            item(key = "popular_header") {
+                SectionHeader(
+                    title = strings.popularChannelsTitle,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            item(key = "popular_row") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(popularChannels, key = { "pop_${it.id}" }, contentType = { "channel_card" }) { ch ->
+                        CinematicChannelCard(
+                            channel = ch,
+                            onClick = { onOpenChannel(ch.id) },
+                            onToggleFavorite = { onToggleFavorite(ch.id) },
+                        )
                     }
                 }
-                is CatalogState.Success -> Unit
             }
+        }
 
-            if (moroccoChannels.isNotEmpty()) {
-                item {
-                    SectionHeaderRow("🇲🇦 ${strings.moroccoTitle}", strings.seeAll) { onOpenRoute("morocco") }
+        // 4. SPORTS CHANNELS
+        if (sportsChannels.isNotEmpty()) {
+            item(key = "sports_header") {
+                SectionHeader(
+                    title = strings.sportsSectionTitle,
+                    actionLabel = strings.viewAll,
+                    onAction = onOpenSports,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            item(key = "sports_row") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(sportsChannels, key = { "sp_${it.id}" }, contentType = { "channel_card" }) { ch ->
+                        CinematicChannelCard(
+                            channel = ch,
+                            onClick = { onOpenChannel(ch.id) },
+                            onToggleFavorite = { onToggleFavorite(ch.id) },
+                        )
+                    }
                 }
-                items(
-                    moroccoChannels.sortedBy { it.availability.sortPriority }.take(4),
-                    key = { "ma_home_${it.id}" },
-                ) { ch ->
-                    ChannelCard(
-                        channel = ch,
-                        isFavorite = ch.id in favoriteIds,
-                        onPlay = { onPlayChannel(ch) },
-                        onToggleFavorite = { onToggleFavorite(ch) },
+            }
+        }
+
+        // 5. INTERNATIONAL & MOROCCAN MOVIES
+        if (movies.isNotEmpty()) {
+            item(key = "movies_header") {
+                SectionHeader(
+                    title = strings.moviesSectionTitle,
+                    actionLabel = strings.viewAll,
+                    onAction = onOpenMovies,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            item(key = "movies_row") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(movies, key = { "mov_${it.id}" }, contentType = { "movie_poster" }) { movie ->
+                        MoviePosterCard(
+                            movie = movie,
+                            isArabic = isArabic,
+                            onClick = { onOpenMovie(movie.id) },
+                        )
+                    }
+                }
+            }
+        }
+
+        // 6. DOCUMENTARY PROGRAMS
+        if (documentaryChannels.isNotEmpty()) {
+            item(key = "doc_header") {
+                SectionHeader(
+                    title = strings.documentarySectionTitle,
+                    actionLabel = strings.viewAll,
+                    onAction = { onOpenCategory(HiTvCategory.DOCUMENTARY.key) },
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            item(key = "doc_row") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(documentaryChannels, key = { "doc_${it.id}" }, contentType = { "channel_card" }) { ch ->
+                        CinematicChannelCard(
+                            channel = ch,
+                            onClick = { onOpenChannel(ch.id) },
+                            onToggleFavorite = { onToggleFavorite(ch.id) },
+                        )
+                    }
+                }
+            }
+        }
+
+        // 7. NEWS CHANNELS
+        if (newsChannels.isNotEmpty()) {
+            item(key = "news_header") {
+                SectionHeader(
+                    title = strings.newsSectionTitle,
+                    actionLabel = strings.viewAll,
+                    onAction = { onOpenCategory(HiTvCategory.NEWS.key) },
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            item(key = "news_row") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(newsChannels, key = { "news_${it.id}" }, contentType = { "channel_card" }) { ch ->
+                        CinematicChannelCard(
+                            channel = ch,
+                            onClick = { onOpenChannel(ch.id) },
+                            onToggleFavorite = { onToggleFavorite(ch.id) },
+                        )
+                    }
+                }
+            }
+        }
+
+        // 8. COUNTRIES (18+)
+        if (countries.isNotEmpty()) {
+            item(key = "countries_header") {
+                SectionHeader(
+                    title = strings.countriesSectionTitle,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            item(key = "countries_row") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(countries, key = { it.country }, contentType = { "country_card" }) { item ->
+                        val isMa = item.country.trim().lowercase() in setOf("morocco", "maroc", "ma", "المغرب")
+                        CountryCard(
+                            country = item.country,
+                            count = item.channelCount,
+                            isMorocco = isMa,
+                            onClick = { onOpenCountry(item.country) },
+                        )
+                    }
+                }
+            }
+        }
+
+        // 9. CATEGORIES (8 requested)
+        item(key = "categories_header") {
+            SectionHeader(
+                title = strings.categoriesSectionTitle,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
+        items(
+            items = categories.chunked(2),
+            key = { pair -> "cat_${pair.joinToString("_") { it.key }}" },
+            contentType = { "category_row" },
+        ) { pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                pair.forEach { cat ->
+                    CategoryGridCard(
+                        categoryKey = cat.key,
+                        count = categoryCounts[cat.key] ?: 0,
+                        onClick = { onOpenCategory(cat.key) },
+                        modifier = Modifier.weight(1f),
                     )
                 }
+                if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
             }
-
-            if (featured.isNotEmpty()) {
-                item {
-                    SectionHeaderRow(strings.featuredChannels, strings.seeAll) { onOpenRoute("all") }
-                }
-                items(featured.take(5), key = { "feat_${it.id}" }) { ch ->
-                    ChannelCard(
-                        channel = ch,
-                        isFavorite = ch.id in favoriteIds,
-                        onPlay = { onPlayChannel(ch) },
-                        onToggleFavorite = { onToggleFavorite(ch) },
-                    )
-                }
-            }
-
-            if (sportsPreview.isNotEmpty()) {
-                item {
-                    SectionHeaderRow(strings.sportsTitle, strings.seeAll) { onOpenRoute("sports") }
-                }
-                items(sportsPreview, key = { "sp_${it.id}" }) { ch ->
-                    ChannelCard(
-                        channel = ch,
-                        isFavorite = ch.id in favoriteIds,
-                        onPlay = { onPlayChannel(ch) },
-                        onToggleFavorite = { onToggleFavorite(ch) },
-                    )
-                }
-            }
-
-            if (newsPreview.isNotEmpty()) {
-                item {
-                    SectionHeaderRow(strings.newsTitle, strings.seeAll) { onOpenRoute("news") }
-                }
-                items(newsPreview, key = { "nw_${it.id}" }) { ch ->
-                    ChannelCard(
-                        channel = ch,
-                        isFavorite = ch.id in favoriteIds,
-                        onPlay = { onPlayChannel(ch) },
-                        onToggleFavorite = { onToggleFavorite(ch) },
-                    )
-                }
-            }
-
-            item { Spacer(Modifier.height(16.dp)) }
         }
     }
 }
 
 @Composable
-private fun SectionHeaderRow(
-    title: String,
-    action: String,
-    onSeeAll: () -> Unit,
+private fun FeaturedHeroBanner(
+    languageCode: String,
+    isRefreshing: Boolean,
+    heroPlayable: ChannelItem?,
+    onToggleLanguage: () -> Unit,
+    onRefresh: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onWatchNow: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+    val strings = LocalHiTvStrings.current
+    val previewBanner = if (LocalInspectionMode.current) {
+        painterResource(R.drawable.img_hitv_featured_banner_1798320919875)
+    } else {
+        null
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(16f / 10.5f),
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-            color = NovaTextPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+        AsyncImage(
+            model = R.drawable.img_hitv_featured_banner_1798320919875,
+            contentDescription = strings.featuredTitle,
+            placeholder = previewBanner,
+            error = previewBanner,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
         )
-        TextButton(onClick = onSeeAll) {
-            Text(action, color = NovaLightBlue, fontWeight = FontWeight.SemiBold)
+        Box(modifier = Modifier.fillMaxSize().background(HiHeroOverlayBrush))
+
+        // Top Bar: Logo + Search + Refresh + Language Pill
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            HiTvWordmark(compact = true)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                IconButton(
+                    onClick = onOpenSearch,
+                    modifier = Modifier.testTag("home_search_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Search,
+                        contentDescription = strings.searchPlaceholder,
+                        tint = HiWhite,
+                    )
+                }
+                IconButton(
+                    onClick = onRefresh,
+                    enabled = !isRefreshing,
+                    modifier = Modifier.testTag("home_refresh_button"),
+                ) {
+                    if (isRefreshing) {
+                        CircularProgressIndicator(color = HiRed, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                    } else {
+                        Icon(
+                            imageVector = Icons.Filled.Refresh,
+                            contentDescription = strings.refreshNow,
+                            tint = HiWhite,
+                        )
+                    }
+                }
+                HiTvLanguagePill(currentCode = languageCode, onClick = onToggleLanguage)
+            }
+        }
+
+        // Bottom Cinematic Callout
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.BottomStart)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(HiRed)
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    text = strings.featuredBadge,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = HiWhite,
+                )
+            }
+            Text(
+                text = strings.featuredTitle,
+                style = MaterialTheme.typography.displaySmall,
+                color = HiWhite,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = strings.featuredSubtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = HiTextSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(
+                modifier = Modifier
+                    .padding(top = 4.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(HiRed)
+                    .clickable(onClick = onWatchNow)
+                    .padding(horizontal = 18.dp, vertical = 12.dp)
+                    .testTag("hero_watch_cta"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.PlayArrow,
+                    contentDescription = null,
+                    tint = HiWhite,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = if (heroPlayable != null) strings.testStreamCta else strings.watchNow,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = HiWhite,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SyncStatusBanner(
+    syncState: SyncState,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val strings = LocalHiTvStrings.current
+    val (message, isError) = when (syncState) {
+        SyncState.Idle -> return
+        SyncState.Refreshing -> strings.syncRefreshing to false
+        is SyncState.Success -> {
+            val txt = if (syncState.fromRemote) strings.syncSuccessRemote(syncState.count) else strings.syncSuccessSample(syncState.count)
+            txt to false
+        }
+        is SyncState.Error -> "${strings.syncErrorPrefix}${syncState.message}" to true
+    }
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = syncState !is SyncState.Refreshing, onClick = onDismiss),
+        shape = RoundedCornerShape(12.dp),
+        color = if (isError) HiRedMuted else HiSurface,
+        border = BorderStroke(1.dp, if (isError) HiRed else HiOutline),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (syncState is SyncState.Refreshing) {
+                CircularProgressIndicator(color = HiRed, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+            } else {
+                Spacer(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(if (isError) HiRed else HiWhite),
+                )
+            }
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = HiWhite,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

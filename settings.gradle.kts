@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "NOVATV"
+rootProject.name = "HI TV"
 
 include(":app")
